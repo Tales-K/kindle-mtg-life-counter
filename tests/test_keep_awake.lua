@@ -51,3 +51,25 @@ H.test("keep awake: stop releases once, and only if active", function()
     k:touch(0); k:stop(); k:stop()
     H.eq(calls, { true, false })
 end)
+
+local function make_poke(timeout)
+    local pokes = 0
+    local k = KeepAwake.new{ timeout = timeout or 1800, set = function() end, poke = function() pokes = pokes + 1 end }
+    return k, function() return pokes end
+end
+
+H.test("keep awake: while active, each check postpones the idle sleep (poke)", function()
+    local k, pokes = make_poke(1800)
+    k:touch(0)
+    H.eq(pokes(), 1)
+    k:check(60); k:check(120)
+    H.eq(pokes(), 3)
+end)
+
+H.test("keep awake: no poke after release or before any activity", function()
+    local k, pokes = make_poke(1800)
+    k:check(10)
+    H.eq(pokes(), 0)
+    k:touch(0); k:check(1800); k:check(1860)
+    H.eq(pokes(), 1)
+end)

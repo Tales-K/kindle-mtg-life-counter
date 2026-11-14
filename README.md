@@ -120,7 +120,8 @@ their own panel facing their side. Inspired by LifeTap.
 - **Who starts?** rolls a die from 1 to the number of players: the number flips a few times in the middle
   of the table and stops; the chosen player's panel shows "P3 starts", facing that player.
 - **Language:** pick the flag on the start screen (English by default).
-- **Screen stays on:** the Kindle does not sleep during a game, until 30 minutes without a touch.
+- **Screen stays on:** during a game the Kindle does not sleep from inactivity, until 30 minutes without a
+  touch. The power button and the cover still put it to sleep at any time.
 - **Saving:** the game is saved on every tap.
 
 ## Debug mode (hidden)

@@ -18,6 +18,7 @@ local Debug = { enabled = false, paused = false, ticks = 0, paints = 0 }
 
 local log
 local LIPC_OUT, POWERD_OUT = "/tmp/lifecounter_lipc.out", "/tmp/lifecounter_powerd.out"
+local lipc_seq = 0
 local pending = {} -- arquivos de saida de comandos em segundo plano a ler no proximo segundo
 
 local function flag_path() return DataStorage:getSettingsDir() .. "/lifecounter_debug" end
@@ -53,15 +54,16 @@ function Debug.probe_powerd(reason)
     pending[POWERD_OUT] = "powerd status (" .. reason .. ")"
 end
 
--- Comando do modo acordado (app.lua). Com o debug ligado, o resultado vai para um arquivo e e
+-- Comando lipc do modo acordado (app.lua). Com o debug ligado, o resultado vai para um arquivo e e
 -- registrado no proximo segundo; desligado, o comando e o mesmo de sempre.
-function Debug.lipc_command(value)
-    local base = "lipc-set-prop com.lab126.powerd preventScreenSaver " .. value
+function Debug.lipc_command(args)
+    local base = "lipc-set-prop " .. args
     if not Debug.enabled then return base .. " >/dev/null 2>&1 &" end
-    os.remove(LIPC_OUT)
-    pending[LIPC_OUT] = "lipc preventScreenSaver " .. value .. " result"
-    Debug.event("lipc preventScreenSaver " .. value .. " sent")
-    return "(" .. base .. "; echo rc=$?) > " .. LIPC_OUT .. " 2>&1 &"
+    lipc_seq = lipc_seq + 1
+    local out = LIPC_OUT .. "." .. lipc_seq -- um arquivo por comando: dois seguidos nao se misturam
+    os.remove(out)
+    pending[out] = "lipc " .. args
+    return "(" .. base .. "; echo rc=$?) > " .. out .. " 2>&1 &"
 end
 
 function Debug.bar_rect(w, h)

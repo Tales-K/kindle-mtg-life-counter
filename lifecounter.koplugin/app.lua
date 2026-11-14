@@ -90,20 +90,24 @@ end
 
 local show_start, show_board, new_game
 
--- Kindle acordado durante a partida: cada toque renova; KEEP_AWAKE_S sem toque libera o descanso.
+-- Kindle acordado durante a partida: cada toque renova; KEEP_AWAKE_S sem toque deixa o descanso
+-- por inatividade voltar. Nao trava o descanso (preventScreenSaver travava tambem o botao e a
+-- tampa): a cada minuto so "cutuca" o relogio de inatividade do Kindle, como um toque na tela.
 local function set_awake(on)
     Debug.event("keep-awake " .. (on and "ON" or "OFF"))
+end
+local function poke_awake()
     local Device = require("device")
     if Device:isKindle() then
-        -- Em segundo plano: ao liberar (0) o Kindle pode entrar em descanso na hora e avisar o
-        -- KOReader; se o KOReader estiver parado esperando este comando, os dois travam.
-        os.execute(Debug.lipc_command(on and "1" or "0"))
+        -- Em segundo plano, para o KOReader nunca ficar parado esperando o powerd.
+        os.execute(Debug.lipc_command("-i com.lab126.powerd touchScreenSaverTimeout 1"))
     else
-        Debug.event("lipc skipped (not a Kindle)")
+        Debug.event("idle reset skipped (not a Kindle)")
     end
 end
 -- Gancho so de desenvolvimento: LIFECOUNTER_KEEP_AWAKE_S encurta o modo acordado (emulador).
-local keep = KeepAwake.new{ timeout = tonumber(os.getenv("LIFECOUNTER_KEEP_AWAKE_S") or "") or Tuning.KEEP_AWAKE_S, set = set_awake }
+local keep = KeepAwake.new{ timeout = tonumber(os.getenv("LIFECOUNTER_KEEP_AWAKE_S") or "") or Tuning.KEEP_AWAKE_S,
+                            set = set_awake, poke = poke_awake }
 local KEEP_TICK_S = math.min(60, keep.timeout)
 local current_board -- so a partida que esta na tela controla o "acordado"
 local function keep_tick()
@@ -375,6 +379,11 @@ end
 
 function App.open(plugin)
     Debug.setup()
+    -- Versoes ate a v24 travavam o descanso com preventScreenSaver 1; se uma delas foi fechada a
+    -- forca nesse estado, o Kindle continua sem dormir pelo botao e pela tampa. Destrava uma vez.
+    if require("device"):isKindle() then
+        os.execute(Debug.lipc_command("com.lab126.powerd preventScreenSaver 0"))
+    end
     run_sim_events()
     local store = Store.new(DataStorage:getSettingsDir() .. "/lifecounter_state.lua")
     I18n.load(Fs, lang_path())
