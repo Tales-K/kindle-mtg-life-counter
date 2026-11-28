@@ -48,3 +48,4 @@ Resultados e observações:
 - [ ] Menu → "Quem começa?": número troca no centro (só aquele quadrado atualiza), para num jogador de 1 a N; o painel dele mostra "J3 começa" virado para ele; some na 1ª mudança de vida ou em 15 s.
 - [ ] Debug: segurar 5 s "Voltar ao menu principal" liga/desliga (aviso curto); barra no pé com contador por segundo que PAUSA no descanso e volta ao acordar; "Log de debug" no menu da partida; arquivo settings/lifecounter_debug.log.
 - [ ] Durante a partida: o botão de ligar e fechar a tampa põem o Kindle para dormir na hora (com o debug ligado, o contador pausa); sem toque, ele não dorme sozinho antes de 30 min.
+- [ ] Tempo de partida: texto pequeno ao lado do MENU (duas fileiras) ou acima/abaixo do botão redondo (mesa em X), virado para cada lado; muda uma vez por minuto (só a etiqueta atualiza); "Nova partida" volta para 0min; continuar uma partida salva mantém o tempo.

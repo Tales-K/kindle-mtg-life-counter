@@ -76,7 +76,9 @@ local function load_saved(store)
 end
 
 local function demo_game(n, seating)
-    local g = Game.new(n, 40, seating)
+    -- LIFECOUNTER_DEMO_MINUTES=N: a partida de demonstracao comecou ha N minutos (tempo de partida).
+    local ago = (tonumber(os.getenv("LIFECOUNTER_DEMO_MINUTES") or "") or 0) * 60
+    local g = Game.new(n, 40, seating, os.time() - ago)
     local function set(i, f) if g.players[i] then f(g.players[i]) end end
     -- J1: dano de 2 oponentes (com 3+ jogadores) e veneno; J2 fora por 21 de J1; J6 fora por vida.
     set(1, function(p) p.life = 27; p.poison = 3; p.cmd[2] = 8; if g.players[3] then p.cmd[3] = 5 end end)

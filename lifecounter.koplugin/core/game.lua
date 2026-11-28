@@ -16,7 +16,8 @@ local function bad_seating(seating, n)
     return seating ~= nil and not (seating == "sides" and n == 4)
 end
 
-function Game.new(player_count, starting_life, seating)
+-- started_at: inicio da partida (os.time; `now` injetavel nos testes), para o tempo de partida.
+function Game.new(player_count, starting_life, seating, now)
     if not is_int(player_count) or player_count < MIN_PLAYERS or player_count > MAX_PLAYERS then
         error("player_count must be an integer from 2 to 6", 2)
     end
@@ -24,7 +25,8 @@ function Game.new(player_count, starting_life, seating)
         error("starting_life must be an integer >= 1", 2)
     end
     if bad_seating(seating, player_count) then error("seating 'sides' needs 4 players", 2) end
-    local self = setmetatable({ player_count = player_count, starting_life = starting_life, seating = seating, players = {} }, Game)
+    local self = setmetatable({ player_count = player_count, starting_life = starting_life, seating = seating,
+                                started_at = now or os.time(), players = {} }, Game)
     for i = 1, player_count do
         self.players[i] = { life = starting_life, poison = 0, cmd = {} }
     end
@@ -62,7 +64,8 @@ function Game:status(i)
 end
 
 function Game:to_table()
-    local t = { player_count = self.player_count, starting_life = self.starting_life, seating = self.seating, players = {} }
+    local t = { player_count = self.player_count, starting_life = self.starting_life, seating = self.seating,
+                started_at = self.started_at, players = {} }
     for i = 1, self.player_count do
         local p = self.players[i]
         local cmd = {}
@@ -72,14 +75,16 @@ function Game:to_table()
     return t
 end
 
-function Game.from_table(t)
+-- Partida salva por versao antiga (sem started_at): o tempo comeca a contar agora.
+function Game.from_table(t, now)
     if type(t) ~= "table" then return nil, "not a table" end
     local n, sl = t.player_count, t.starting_life
     if not is_int(n) or n < MIN_PLAYERS or n > MAX_PLAYERS then return nil, "bad player_count" end
     if not is_int(sl) or sl < 1 then return nil, "bad starting_life" end
     if type(t.players) ~= "table" then return nil, "no players" end
     if bad_seating(t.seating, n) then return nil, "bad seating" end
-    local self = setmetatable({ player_count = n, starting_life = sl, seating = t.seating, players = {} }, Game)
+    local started = type(t.started_at) == "number" and t.started_at or (now or os.time())
+    local self = setmetatable({ player_count = n, starting_life = sl, seating = t.seating, started_at = started, players = {} }, Game)
     for i = 1, n do
         local p = t.players[i]
         if type(p) ~= "table" then return nil, "missing player " .. i end

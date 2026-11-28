@@ -194,3 +194,18 @@ H.test("seating: one per side only exists for 4 players; unknown values are refu
     t.seating = "circle"
     H.eq(select(2, Game.from_table(t)), "bad seating")
 end)
+
+H.test("game start time: set on a new game and kept by save/load", function()
+    local g = Game.new(2, 40, nil, 5000)
+    H.eq(g.started_at, 5000)
+    local g2 = assert(Game.from_table(g:to_table()))
+    H.eq(g2.started_at, 5000)
+end)
+
+H.test("game start time: an old save without it starts counting when loaded", function()
+    local t = Game.new(2, 40, nil, 5000):to_table()
+    t.started_at = nil
+    H.eq(Game.from_table(t, 7000).started_at, 7000)
+    t.started_at = "x"
+    H.eq(Game.from_table(t, 7000).started_at, 7000)
+end)

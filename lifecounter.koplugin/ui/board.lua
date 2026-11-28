@@ -8,6 +8,7 @@ local UIManager = require("ui/uimanager")
 local Actions = require("core.actions")
 local Debug = require("ui/debug")
 local Delta = require("core.delta")
+local Elapsed = require("core.elapsed")
 local Starter = require("core.starter")
 local HoldRepeat = require("core.hold_repeat")
 local View = require("core.field_view")
@@ -66,6 +67,14 @@ function Board:init()
         self:_dirty("ui", self:_dice_rect())
     end
     self._starter_off = function() self:_clear_starter() end
+    -- Tempo de partida: so muda a cada minuto cheio; so as duas etiquetas sao atualizadas.
+    self._clock_tick = function()
+        if self.closed then return end
+        for _, sp in ipairs(self:_clock_spots()) do self:_dirty("ui", sp) end
+        Debug.event("clock " .. Elapsed.text(os.time() - self.game.started_at))
+        UIManager:scheduleIn(Elapsed.until_next(self.game.started_at, os.time()) + 0.5, self._clock_tick)
+    end
+    UIManager:scheduleIn(Elapsed.until_next(self.game.started_at, os.time()) + 0.5, self._clock_tick)
     self.ges_events = {
         Tap = { GestureRange:new{ ges = "tap", range = self.dimen } },
         Hold = { GestureRange:new{ ges = "hold", range = self.dimen } },
@@ -249,6 +258,52 @@ function Board:_paint_dice(bb)
     Draw.text(bb, r.x + r.w / 2, r.y + r.h / 2, I18n.player(d.value), 110 * k, { bold = true, color = fg })
 end
 
+-- Onde fica o tempo de partida, discreto e pequeno, uma vez virado para cada lado da mesa:
+-- duas fileiras: na barra do MENU, a esquerda do botao (para quem senta embaixo) e a direita (girado,
+-- para quem senta em cima); um de cada lado: logo abaixo (P1) e logo acima (P3, girado) do botao redondo.
+function Board:_clock_spots()
+    if self.spots then return self.spots end
+    local spots
+    if self.sides then
+        local m = self.layout.menu
+        local k = m.r / 64
+        local w, h, gap = math.floor(120 * k), math.floor(40 * k), math.floor(28 * k)
+        local x = math.floor(m.cx - w / 2)
+        spots = {
+            { x = x, y = math.floor(m.cy + m.r + gap - h / 2), w = w, h = h, rotation = 0, px = 24 * k },
+            { x = x, y = math.floor(m.cy - m.r - gap - h / 2), w = w, h = h, rotation = 180, px = 24 * k },
+        }
+    else
+        local c = self.layout.center
+        local k = c.h / 86
+        local lw = math.max(2, math.floor(4 * k + 0.5))
+        local bw = math.floor(220 * k)
+        local side = (c.w - bw) / 2 -- largura de cada lado do botao
+        local w, h = math.floor(160 * k), c.h - 2 * lw - 4
+        local y = c.y + lw + 2
+        spots = {
+            { x = math.floor(c.x + side / 2 - w / 2), y = y, w = w, h = h, rotation = 0, px = 26 * k },
+            { x = math.floor(c.x + c.w - side / 2 - w / 2), y = y, w = w, h = h, rotation = 180, px = 26 * k },
+        }
+    end
+    self.spots = spots
+    return spots
+end
+
+function Board:_paint_clock(bb)
+    local text = Elapsed.text(os.time() - self.game.started_at)
+    for _, sp in ipairs(self:_clock_spots()) do
+        -- So o texto, sobre o que ja esta desenhado (as diagonais e os paineis continuam).
+        local t = Blitbuffer.new(sp.w, sp.h, bb:getType())
+        t:blitFrom(bb, 0, 0, sp.x, sp.y, sp.w, sp.h)
+        t = Draw.orient(t, (360 - sp.rotation) % 360)
+        Draw.text(t, t:getWidth() / 2, t:getHeight() / 2, text, sp.px)
+        t = Draw.orient(t, sp.rotation)
+        bb:blitFrom(t, sp.x, sp.y, 0, 0, sp.w, sp.h)
+        t:free()
+    end
+end
+
 function Board:_schedule_expiry(now)
     UIManager:unschedule(self._expire)
     local soon = self.deltas:next_expiry(now)
@@ -287,6 +342,7 @@ function Board:paintTo(bb, x, y)
     Debug.paints = Debug.paints + 1
     if self.sides then
         self:_paint_sides(bb, now)
+        self:_paint_clock(bb)
         self:_paint_dice(bb)
         Debug.paint(bb, self.dimen.w, self.dimen.h)
         self:_schedule_expiry(now)
@@ -316,6 +372,7 @@ function Board:paintTo(bb, x, y)
     local button = { x = c.x + math.floor((c.w - bw) / 2), y = c.y + pad, w = bw, h = c.h - 2 * pad }
     Draw.border_round(bb, button, lw, Blitbuffer.COLOR_BLACK, math.floor(14 * k))
     Draw.text(bb, c.x + c.w / 2, c.y + c.h / 2, I18n.t("menu_button"), 36 * k, { bold = true })
+    self:_paint_clock(bb)
     self:_paint_dice(bb)
     Debug.paint(bb, self.dimen.w, self.dimen.h)
     self:_schedule_expiry(now)
@@ -340,6 +397,7 @@ function Board:onCloseWidget()
     UIManager:unschedule(self._dice_off)
     UIManager:unschedule(self._starter_off)
     UIManager:unschedule(self._expire)
+    UIManager:unschedule(self._clock_tick)
     for _, e in pairs(self.cache) do if e.bb then e.bb:free() end end
     self.cache = {}
     if self.composite then self.composite:free(); self.composite = nil end

@@ -119,6 +119,9 @@ their own panel facing their side. Inspired by LifeTap.
 - **MENU** (center of the table): Back to game, Who starts?, Back to main menu, New game, Exit.
 - **Who starts?** rolls a die from 1 to the number of players: the number flips a few times in the middle
   of the table and stops; the chosen player's panel shows "P3 starts", facing that player.
+- **Match time:** small text next to the MENU button (or around the round button on the 4-player X
+  table), once facing each side of the table: "23min", "1h05". It changes once a minute and starts over on
+  New game; it counts wall-clock time, so a Kindle sleeping in the middle of a match still counts.
 - **Language:** pick the flag on the start screen (English by default).
 - **Screen stays on:** during a game the Kindle does not sleep from inactivity, until 30 minutes without a
   touch. The power button and the cover still put it to sleep at any time.

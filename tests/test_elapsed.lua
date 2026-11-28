@@ -1,0 +1,23 @@
+local H = require("helper")
+local Elapsed = require("core.elapsed")
+
+H.test("elapsed: minutes under an hour, hours and minutes after", function()
+    H.eq(Elapsed.text(0), "0min")
+    H.eq(Elapsed.text(59), "0min")
+    H.eq(Elapsed.text(60), "1min")
+    H.eq(Elapsed.text(59 * 60 + 59), "59min")
+    H.eq(Elapsed.text(3600), "1h00")
+    H.eq(Elapsed.text(3600 + 5 * 60), "1h05")
+    H.eq(Elapsed.text(10 * 3600 + 42 * 60), "10h42")
+end)
+
+H.test("elapsed: a clock that went backwards shows 0min", function()
+    H.eq(Elapsed.text(-30), "0min")
+end)
+
+H.test("elapsed: seconds until the shown text changes (next whole minute)", function()
+    H.eq(Elapsed.until_next(1000, 1000), 60)
+    H.eq(Elapsed.until_next(1000, 1059), 1)
+    H.eq(Elapsed.until_next(1000, 1060), 60)
+    H.eq(Elapsed.until_next(1000, 900), 160)
+end)
