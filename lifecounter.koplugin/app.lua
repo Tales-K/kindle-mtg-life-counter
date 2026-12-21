@@ -27,6 +27,8 @@ local t = I18n.t
 -- Idioma escolhido na tela inicial ("en"/"pt"); sem o arquivo, ingles.
 local function lang_path() return DataStorage:getSettingsDir() .. "/lifecounter_lang" end
 -- Ultimo formato da mesa de 4 ("rows"/"sides"), destacado na tela de formato.
+local function notice_path() return DataStorage:getSettingsDir() .. "/lifecounter_update" end
+local UpdateNotice = require("core.update_notice")
 local function seating_path() return DataStorage:getSettingsDir() .. "/lifecounter_seating" end
 
 local function confirm(text, ok_text, ok_callback)
@@ -36,7 +38,9 @@ end
 -- Menu em tela cheia e modal (um ButtonDialog comum ficaria ESCONDIDO atras da tela de jogo, que e modal).
 local function show_menu(title, items)
     local MenuScreen = require("ui/menu_screen")
-    UIManager:show(MenuScreen:new{ title = title, items = items }, "ui")
+    local w = MenuScreen:new{ title = title, items = items }
+    UIManager:show(w, "ui")
+    return w
 end
 
 -- Junta os itens de core/menus (texto + id) com as acoes do app (callback, stay) pelo id.
@@ -294,6 +298,7 @@ local function update(plugin)
     }
     NetworkMgr:runWhenOnline(function()
         local r = updater:check()
+        UpdateNotice.record(Fs, notice_path(), r)
         if r.state == "error" then return info(Messages.describe(r.err)) end
         if r.state == "up_to_date" then return info(t("update_up_to_date", { version = r.version })) end
         confirm(t("update_available", { version = r.version }), t("update_install"), function()
@@ -310,9 +315,47 @@ local function update(plugin)
     end)
 end
 
+local start_menu, start_notice -- a tela inicial na tela agora e a versao que o botao dela anuncia
+
+-- Ao abrir o app, com o Wi-Fi ja conectado (sem ligar nem pedir nada), pergunta ao servidor se ha
+-- versao nova num processo separado (a tela nao espera a internet) e grava o resultado
+-- (core/update_notice); se a tela inicial ainda estiver aberta, ela e redesenhada com o aviso.
+local function check_in_background(plugin, store)
+    local cfg = load_config(plugin)
+    if not cfg or not NetworkMgr:isConnected() then return end
+    local ok_ffi, ffiutil = pcall(require, "ffi/util")
+    if not ok_ffi or not ffiutil.runInSubProcess then return end
+    local pid = ffiutil.runInSubProcess(function()
+        local Net = require("core.net")
+        local updater = require("core.updater").new{
+            base_url = cfg.url, token = cfg.token, plugin_dir = plugin.path, fs = Fs,
+            json_decode = Net.json_decode, http_get = Net.http_get,
+        }
+        UpdateNotice.record(Fs, notice_path(), updater:check())
+    end)
+    if not pid then return end
+    local started = os.time()
+    local function poll()
+        if not ffiutil.isSubProcessDone(pid) then
+            if os.time() - started > 60 then ffiutil.terminateSubProcess(pid); return end
+            return UIManager:scheduleIn(1, poll)
+        end
+        local pending = UpdateNotice.pending(Fs, notice_path(), tonumber(version_of(plugin)) or 0)
+        Debug.event("update check (background): " .. (pending and ("v" .. pending .. " available") or "nothing new"))
+        local top = UIManager._window_stack[#UIManager._window_stack]
+        if pending ~= start_notice and start_menu and top and top.widget == start_menu then
+            local old = start_menu
+            show_start(plugin, store)
+            old:close()
+        end
+    end
+    UIManager:scheduleIn(1, poll)
+end
+
 show_start = function(plugin, store)
     local saved = load_saved(store)
-    local items = with_actions(Menus.start(saved ~= nil), {
+    start_notice = UpdateNotice.pending(Fs, notice_path(), tonumber(version_of(plugin)) or 0)
+    local items = with_actions(Menus.start(saved ~= nil, start_notice), {
         continue = { callback = function() show_board(plugin, store, saved) end },
         new = { stay = true, callback = function(menu) new_game(plugin, store, menu) end },
         update = { stay = true, callback = function() update(plugin) end },
@@ -326,7 +369,7 @@ show_start = function(plugin, store)
         end },
         exit = { callback = exit_koreader },
     })
-    show_menu(t("start_title", { version = version_of(plugin) }), items)
+    start_menu = show_menu(t("start_title", { version = version_of(plugin) }), items)
 end
 
 local function run_sim()
@@ -471,6 +514,7 @@ function App.open(plugin)
     end
 
     show_start(plugin, store)
+    check_in_background(plugin, store)
     -- Depois de um rollback automatico (versao nova nao abriu), avisa uma vez, por cima do menu.
     if RollbackNotice.take(Fs, plugin.path, DataStorage:getDataDir() .. "/lifecounter_backup") then
         info(t("rollback_notice", { version = version_of(plugin) }))

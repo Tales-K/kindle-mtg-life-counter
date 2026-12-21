@@ -96,3 +96,12 @@ H.test("format half: left preview is two rows, right is one per side", function(
     H.eq(Menus.format_at(r, 499), "rows")
     H.eq(Menus.format_at(r, 500), "sides")
 end)
+
+H.test("start menu: a newer version seen online changes the Update label, in both languages", function()
+    I18n.set("en")
+    H.eq(Menus.start(false, 28)[2].text, "Update (v28 available)")
+    H.eq(Menus.start(false, nil)[2].text, "Update")
+    I18n.set("pt")
+    H.eq(Menus.start(true, 28)[3].text, "Atualizar (v28 disponível)")
+    I18n.set("en")
+end)

@@ -10,11 +10,14 @@ local function item(id, key, kind)
     return { id = id, text = I18n.t(key), kind = kind }
 end
 
-function M.start(has_saved)
+-- new_version: versao mais nova vista no servidor (core/update_notice), ou nil.
+function M.start(has_saved, new_version)
     local items = {}
     if has_saved then items[#items + 1] = item("continue", "menu_continue") end
     items[#items + 1] = item("new", "menu_new")
-    items[#items + 1] = item("update", "menu_update")
+    local upd = item("update", "menu_update")
+    if new_version then upd.text = I18n.t("menu_update_available", { version = new_version }) end
+    items[#items + 1] = upd
     -- Desenhado como duas bandeiras (ui/menu_screen); o texto fica para leitores de tela e testes.
     items[#items + 1] = item("language", "menu_language", "language")
     items[#items + 1] = item("exit", "menu_exit")

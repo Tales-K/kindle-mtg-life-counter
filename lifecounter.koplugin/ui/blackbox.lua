@@ -33,6 +33,19 @@ local BEAT_FILE -- /tmp/lifecounter.<pid>/beat, numa pasta criada por este proce
 local function beat_file(p)
     local ok, lfs = pcall(require, "libs/libkoreader-lfs")
     if not ok or not p then return nil end
+    -- Apaga as pastas de sessoes anteriores (o processo dono ja nao existe): uma por KOReader aberto.
+    pcall(function()
+        for name in lfs.dir("/tmp") do
+            local old = name:match("^lifecounter%.(%d+)$")
+            if old and tonumber(old) ~= p and not lfs.attributes("/proc/" .. old) then
+                local d = "/tmp/" .. name
+                if lfs.symlinkattributes(d, "mode") == "directory" then
+                    os.remove(d .. "/beat")
+                    lfs.rmdir(d)
+                end
+            end
+        end
+    end)
     local dir = "/tmp/lifecounter." .. p
     lfs.mkdir(dir)
     local attr = lfs.symlinkattributes(dir)

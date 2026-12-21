@@ -149,13 +149,17 @@ Watchdogs: while the app is on screen, LuaJIT's JIT is off and a debug hook writ
 stops for 10 s with the CPU busy; 15 s of high CPU writes the task queue (catches a task re-scheduling itself);
 and on the Kindle `diag/watchdog.sh` writes the process state from outside KOReader if the main loop goes silent
 while the CPU is busy (stuck in C code). Each KOReader session starts with a `==== session start` line that says
-whether the previous one closed cleanly.
+whether the previous one closed cleanly. Size is capped: about 1 MB for the black box and 256 KB for the
+debug log.
 
 ## Over-the-air updates (optional, advanced)
 
 The "Update" button downloads a new version from your own Cloudflare Worker. The Worker
 (`worker/src/index.js`) serves the files from `release/` as static assets and answers 401 to any
 request without an `Authorization: Bearer <token>` header matching its `UPDATE_TOKEN` secret.
+When the app opens with Wi-Fi already connected, it asks the Worker in the background (without turning Wi-Fi
+on) and, if there is a newer version, the button reads "Update (v28 available)"; the notice is saved in
+`koreader/settings/lifecounter_update`, so it stays while offline, until that version is installed.
 It only accepts `GET`/`HEAD` on `/v1/...` paths, and `manifest.json` is sent with `Cache-Control: no-store`.
 
 ### 1. Build the release

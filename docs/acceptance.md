@@ -38,6 +38,7 @@ Marque cada item depois de testar no aparelho.
 - [ ] Sem Wi-Fi o jogo funciona normalmente.
 
 ## Atualização
+- [ ] Aviso de versão nova: abrir o app com Wi-Fi conectado e uma versão nova no Worker → em poucos segundos o botão vira "Atualizar (vN disponível)"; desligar o Wi-Fi e reabrir → o aviso continua; depois de instalar, some.
 - [ ] "Atualizar" com Wi-Fi: mostra a versão disponível (ou "Already on version N" / "Já está na versão N") sem erro.
 - [ ] Depois de instalar: reinicia o KOReader, a tela inicial mostra a versão nova e a partida salva continua.
 - [ ] Versão quebrada de propósito: o plugin volta sozinho para a anterior.
