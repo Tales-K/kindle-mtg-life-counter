@@ -33,23 +33,33 @@ local BEAT_FILE -- /tmp/lifecounter.<pid>/beat, numa pasta criada por este proce
 local function beat_file(p)
     local ok, lfs = pcall(require, "libs/libkoreader-lfs")
     if not ok or not p then return nil end
-    -- Apaga as pastas de sessoes anteriores (o processo dono ja nao existe): uma por KOReader aberto.
+    local dir = "/tmp/lifecounter." .. p
+    lfs.mkdir(dir)
+    local mine = lfs.symlinkattributes(dir)
+    -- A pasta tem de ser deste usuario (outro poderia te-la criado antes, com o mesmo numero).
+    local ok_uid, uid = pcall(function()
+        local ffi = require("ffi")
+        pcall(ffi.cdef, "unsigned int getuid(void);")
+        return tonumber(ffi.C.getuid())
+    end)
+    if not mine or mine.mode ~= "directory" or (ok_uid and mine.uid ~= uid) then return nil end
+    -- Apaga as pastas de sessoes anteriores (o processo dono ja nao existe), so as do mesmo usuario
+    -- que este processo e so pastas de verdade (nunca segue atalho): uma por KOReader aberto.
     pcall(function()
         for name in lfs.dir("/tmp") do
             local old = name:match("^lifecounter%.(%d+)$")
             if old and tonumber(old) ~= p and not lfs.attributes("/proc/" .. old) then
                 local d = "/tmp/" .. name
-                if lfs.symlinkattributes(d, "mode") == "directory" then
-                    os.remove(d .. "/beat")
+                local a = lfs.symlinkattributes(d)
+                local b = lfs.symlinkattributes(d .. "/beat")
+                if a and a.mode == "directory" and a.uid == mine.uid
+                    and (not b or (b.mode == "file" and b.uid == mine.uid)) then
+                    if b then os.remove(d .. "/beat") end
                     lfs.rmdir(d)
                 end
             end
         end
     end)
-    local dir = "/tmp/lifecounter." .. p
-    lfs.mkdir(dir)
-    local attr = lfs.symlinkattributes(dir)
-    if not attr or attr.mode ~= "directory" then return nil end
     return dir .. "/beat"
 end
 
