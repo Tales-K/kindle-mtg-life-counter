@@ -163,6 +163,9 @@ local function activity() keep:touch(socket.gettime()) end
 show_board = function(plugin, store, game)
     local Board = require("ui/board")
     local Field = require("ui/field")
+    -- Imagens em cache so das telas em uso (o Kindle tem pouca memoria): as do menu saem aqui,
+    -- as da partida ao fechar.
+    require("ui/images").clear()
     UIManager:preventStandby()
     -- Numero de variacao ("-6" em cima da vida): o mesmo para a tela de jogo e o campo unico, assim o
     -- dano de comandante tambem mostra quanto a vida mudou ao voltar.
@@ -177,6 +180,7 @@ show_board = function(plugin, store, game)
             keep:stop()
         end
         UIManager:allowStandby()
+        require("ui/images").clear()
         UIManager:setDirty("all", "full")
     end
     board = Board:new{
@@ -263,7 +267,8 @@ local function show_themes(plugin, store, start)
     local ThemeScreen = require("ui/theme_screen")
     local screen
     screen = ThemeScreen:new{
-        on_back = function() screen:close() end,
+        -- As previas dos outros temas nao ficam na memoria.
+        on_back = function() screen:close(); require("ui/images").clear() end,
         on_pick = function(id)
             Theme.save(Fs, theme_path(), id)
             require("ui/images").clear()

@@ -19,6 +19,12 @@ function Theme.get(id)
     if not ok or type(t) ~= "table" then
         require("logger").warn("lifecounter: theme failed to load", id, t)
         t = require("ui/themes/classico")
+    elseif id ~= "classico" then
+        -- Erro num gancho na hora de pintar: avisa e pinta aquele pedaco como o classico.
+        t = require("core.hook_guard").wrap(t, require("ui/themes/base"), function(name, err)
+            require("logger").warn("lifecounter: theme hook failed", id, name, err)
+            require("ui/debug").event(string.format("theme %s: %s failed: %s", id, name, tostring(err)))
+        end)
     end
     loaded[id] = t
     return t
