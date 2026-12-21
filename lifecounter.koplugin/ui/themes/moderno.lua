@@ -361,9 +361,10 @@ end
 function T.dice(_, bb, r, text, final)
     local k = r.w / 240
     on_copy(bb, r, 0, function(t, w, h)
-        t:fill(BLACK)
-        local lw = rnd(12 * k)
-        if not final then Draw.rect(t, lw, lw, w - 2 * lw, h - 2 * lw, WHITE) end
+        t:fill(WHITE)
+        local ow, lw = rnd(6 * k), rnd(12 * k)
+        Draw.rect(t, ow, ow, w - 2 * ow, h - 2 * ow, BLACK)
+        if not final then Draw.rect(t, ow + lw, ow + lw, w - 2 * (ow + lw), h - 2 * (ow + lw), WHITE) end
         Draw.text(t, w / 2, h / 2, text, 100 * k, { font = "number", color = final and WHITE or BLACK })
     end)
 end
