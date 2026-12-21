@@ -26,7 +26,19 @@ local Blackbox = {}
 
 local BEAT_S, ALIVE_BEATS = 5, 12 -- batimento a cada 5 s; linha "alive" a cada minuto
 local HOOK_COUNT = 1000000
-local BEAT_FILE = "/tmp/lifecounter_beat"
+local BEAT_FILE -- /tmp/lifecounter.<pid>/beat, numa pasta criada por este processo (ver beat_file)
+
+-- Pasta propria (criada agora, conferida como pasta de verdade e nao atalho) para o batimento: um
+-- arquivo de nome fixo em /tmp poderia ser trocado por um atalho para outro arquivo.
+local function beat_file(p)
+    local ok, lfs = pcall(require, "libs/libkoreader-lfs")
+    if not ok or not p then return nil end
+    local dir = "/tmp/lifecounter." .. p
+    lfs.mkdir(dir)
+    local attr = lfs.symlinkattributes(dir)
+    if not attr or attr.mode ~= "directory" then return nil end
+    return dir .. "/beat"
+end
 
 local trace, stall, busy
 local started, hook_on = false, false
@@ -149,7 +161,7 @@ local function heartbeat()
     local ok, err = pcall(function()
         local now, cpu = socket.gettime(), os.clock()
         stall:beat(now, cpu)
-        local f = io.open(BEAT_FILE, "w")
+        local f = BEAT_FILE and io.open(BEAT_FILE, "w")
         if f then f:write(tostring(os.time())); f:close() end
         local on_screen = app_on_screen()
         set_hook(on_screen)
@@ -271,7 +283,7 @@ local function previous_end()
 end
 
 local function start_watchdog(plugin_dir, p)
-    if not p then return end
+    if not p or not BEAT_FILE then return Blackbox.log("outside watchdog not started (no pid or beat dir)") end
     local script = plugin_dir .. "/diag/watchdog.sh"
     if not io.open(script, "r") then return Blackbox.log("watchdog script missing") end
     os.execute(string.format("sh '%s' %d '%s' '%s' >/dev/null 2>&1 &", script, p, BEAT_FILE, Blackbox.path()))
@@ -291,6 +303,7 @@ function Blackbox.start(plugin_dir, version)
         }
         local before = previous_end()
         local p = pid()
+        BEAT_FILE = beat_file(p)
         trace:add(string.format("==== session start: app v%s, pid %s, KOReader %s, %s | %s",
             tostring(version), tostring(p), tostring(require("version"):getCurrentRevision()),
             tostring(Device.model), before))

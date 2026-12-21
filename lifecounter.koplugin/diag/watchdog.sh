@@ -24,7 +24,7 @@ while kill -0 "$P" 2>/dev/null; do
     now=$(date +%s)
     beat=$(cat "$BEAT" 2>/dev/null)
     beat=${beat%%.*}
-    [ -n "$beat" ] || beat=$now
+    case "$beat" in ''|*[!0-9]*) beat=$now ;; esac
     t=$(ticks)
     used=$((t - last))
     last=$t
