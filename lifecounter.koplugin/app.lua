@@ -488,7 +488,9 @@ function App.open(plugin)
     -- Ganchos so de desenvolvimento (emulador).
     local demo = tonumber(os.getenv("LIFECOUNTER_DEMO") or "")
     if demo then
-        local seating = os.getenv("LIFECOUNTER_DEMO_SEATING") -- "sides" com LIFECOUNTER_DEMO=4
+        -- "sides" (com LIFECOUNTER_DEMO=4) ou "rows"; a partida guarda nil para as duas fileiras.
+        local seating = os.getenv("LIFECOUNTER_DEMO_SEATING")
+        if seating ~= "sides" then seating = nil end
         local board = show_board(plugin, store, demo_game(demo, seating))
         -- "dono:oponente[:toques]" ou "dono:v[:toques]": toca no quadradinho do oponente (ou na gota)
         -- no painel do dono, como um jogador faria, e depois simula os toques no campo unico:
