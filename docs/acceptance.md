@@ -48,4 +48,6 @@ Resultados e observações:
 - [ ] Menu → "Quem começa?": número troca no centro (só aquele quadrado atualiza), para num jogador de 1 a N; o painel dele mostra "J3 começa" virado para ele; some na 1ª mudança de vida ou em 15 s.
 - [ ] Debug: segurar 5 s "Voltar ao menu principal" liga/desliga (aviso curto); barra no pé com contador por segundo que PAUSA no descanso e volta ao acordar; "Log de debug" no menu da partida; arquivo settings/lifecounter_debug.log.
 - [ ] Durante a partida: o botão de ligar e fechar a tampa põem o Kindle para dormir na hora (com o debug ligado, o contador pausa); sem toque, ele não dorme sozinho antes de 30 min.
+- [ ] Travamento do AutoSuspend: em settings/lifecounter_trace.log, ao abrir o app, "AutoSuspend t1 fix: patched"; uma partida parada por mais de 15 min não trava mais (o Kindle dorme no fim do modo acordado).
+- [ ] Caixa-preta: settings/lifecounter_trace.log tem "==== session start" (diz se a anterior fechou limpa), os toques ("tap x,y -> P2 minus" e "input tap"), telas (show/close), energia (power ...) e uma linha "alive" por minuto com o app aberto.
 - [ ] Tempo de partida: texto pequeno ao lado do MENU (duas fileiras) ou acima/abaixo do botão redondo (mesa em X), virado para cada lado; muda uma vez por minuto (só a etiqueta atualiza); "Nova partida" volta para 0min; continuar uma partida salva mantém o tempo.

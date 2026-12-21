@@ -124,7 +124,11 @@ their own panel facing their side. Inspired by LifeTap.
   New game; it counts wall-clock time, so a Kindle sleeping in the middle of a match still counts.
 - **Language:** pick the flag on the start screen (English by default).
 - **Screen stays on:** during a game the Kindle does not sleep from inactivity, until 30 minutes without a
-  touch. The power button and the cover still put it to sleep at any time.
+  touch (KOReader's own auto-suspend waits too). The power button and the cover still put it to sleep at any time.
+- **No more freeze after a quiet game (Kindle):** KOReader 2025.10 and 2026.07 can freeze at 100% CPU when an
+  auto-suspend is ignored by the Kindle ([koreader#16194](https://github.com/koreader/koreader/issues/16194),
+  fixed upstream in [#16567](https://github.com/koreader/koreader/pull/16567)); the app applies the same fix to
+  KOReader's AutoSuspend at runtime.
 - **Saving:** the game is saved on every tap.
 
 ## Debug mode (hidden)
@@ -134,6 +138,18 @@ A thin bar at the bottom of every screen shows a counter that changes every seco
 the keep-awake state, timers and the last log lines; the counter pauses while the Kindle sleeps and the bar logs
 when it paused and resumed. Everything also goes to `koreader/settings/lifecounter_debug.log`, and the game menu
 gets a "Debug log" item that shows the last lines, including the ones written before a freeze.
+
+## Black box (always on)
+
+`koreader/settings/lifecounter_trace.log` (and the previous one, `.log.1`, up to 512 KB each) records what the
+app and KOReader do, written at once and synced to storage every minute so it survives a forced restart: taps
+(as KOReader receives them and what they hit), screens shown and closed, power and screensaver events, slow
+repaints and events, and once a minute while the app is open the CPU, memory, battery, counters and window stack.
+Watchdogs: while the app is on screen, LuaJIT's JIT is off and a debug hook writes a traceback if the main loop
+stops for 10 s with the CPU busy; 15 s of high CPU writes the task queue (catches a task re-scheduling itself);
+and on the Kindle `diag/watchdog.sh` writes the process state from outside KOReader if the main loop goes silent
+while the CPU is busy (stuck in C code). Each KOReader session starts with a `==== session start` line that says
+whether the previous one closed cleanly.
 
 ## Over-the-air updates (optional, advanced)
 

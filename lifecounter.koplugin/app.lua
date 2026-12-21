@@ -98,8 +98,21 @@ local show_start, show_board, new_game
 local function set_awake(on)
     Debug.event("keep-awake " .. (on and "ON" or "OFF"))
 end
+local app_plugin -- o plugin que abriu o app (para achar o AutoSuspend do KOReader)
+local function autosuspend()
+    local ui = app_plugin and app_plugin.ui
+    if ui and ui.autosuspend then return ui.autosuspend end
+    for _, mod in ipairs{ "apps/filemanager/filemanager", "apps/reader/readerui" } do
+        local ok, M = pcall(require, mod)
+        if ok and M and M.instance and M.instance.autosuspend then return M.instance.autosuspend end
+    end
+end
 local function poke_awake()
     local Device = require("device")
+    -- O descanso automatico do KOReader (15 min sem toque, por padrao) tambem espera a partida:
+    -- conta como se alguem tivesse tocado.
+    local as = autosuspend()
+    if as and type(as.onInputEvent) == "function" then pcall(as.onInputEvent, as) end
     if Device:isKindle() then
         -- Em segundo plano, para o KOReader nunca ficar parado esperando o powerd.
         os.execute(Debug.lipc_command("-i com.lab126.powerd touchScreenSaverTimeout 1"))
@@ -370,6 +383,19 @@ local function run_sim_events()
                     end)
                     Debug.event("ssprobe handled=" .. tostring(ok) .. "/" .. tostring(r))
                 end
+            elseif name == "spin" then
+                -- Imita um travamento: laco preso por 25 s (a caixa-preta deve gravar onde).
+                local t0 = os.clock()
+                local x = 0
+                local spin_s = tonumber(os.getenv("LIFECOUNTER_SIM_SPIN_S") or "") or 25
+                while os.clock() - t0 < spin_s do x = x + 1 end
+            elseif name == "taskspin" then
+                -- Imita uma tarefa que se reagenda sem parar por 25 s (processador alto, laco vivo).
+                local t0 = os.clock()
+                local function again()
+                    if os.clock() - t0 < 25 then UIManager:nextTick(again) end
+                end
+                again()
             elseif name == "suspend" then
                 UIManager:broadcastEvent(Event:new("Suspend"))
             elseif name == "resume" then
@@ -380,6 +406,14 @@ local function run_sim_events()
 end
 
 function App.open(plugin)
+    local Blackbox = require("ui/blackbox")
+    Blackbox.start(plugin.path, version_of(plugin))
+    Blackbox.log("app open (v" .. tostring(version_of(plugin)) .. ")")
+    app_plugin = plugin
+    -- Corrige o travamento do AutoSuspend do KOReader no Kindle (core/autosuspend_fix).
+    local as = autosuspend()
+    local fixed = as and require("core.autosuspend_fix").apply(getmetatable(as), UIManager, nil, Blackbox.log) or "no AutoSuspend"
+    Blackbox.log("AutoSuspend t1 fix: " .. fixed)
     Debug.setup()
     -- Versoes ate a v24 travavam o descanso com preventScreenSaver 1; se uma delas foi fechada a
     -- forca nesse estado, o Kindle continua sem dormir pelo botao e pela tampa. Destrava uma vez.

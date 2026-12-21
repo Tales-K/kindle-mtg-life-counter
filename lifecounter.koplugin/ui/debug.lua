@@ -12,6 +12,7 @@ local Geom = require("ui/geometry")
 local UIManager = require("ui/uimanager")
 local Fs = require("core.fs")
 local Log = require("core.debuglog")
+local Blackbox = require("ui/blackbox")
 local socket = require("socket")
 
 local Debug = { enabled = false, paused = false, ticks = 0, paints = 0 }
@@ -24,7 +25,10 @@ local pending = {} -- arquivos de saida de comandos em segundo plano a ler no pr
 local function flag_path() return DataStorage:getSettingsDir() .. "/lifecounter_debug" end
 function Debug.log_path() return DataStorage:getSettingsDir() .. "/lifecounter_debug.log" end
 
+-- Toda linha vai tambem para a caixa-preta (sempre ligada, ui/blackbox); a barra e o
+-- lifecounter_debug.log continuam so no modo debug.
 function Debug.event(text)
+    Blackbox.log(text)
     if not Debug.enabled or not log then return end
     Debug.last = text
     log:add(text)

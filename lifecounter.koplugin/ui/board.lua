@@ -138,7 +138,7 @@ function Board:onTap(_, ges)
         return true
     end
     local hit = self:_hit(pos.x, pos.y)
-    if Debug.enabled then
+    do -- sempre: vai para a caixa-preta (e para a barra, no modo debug)
         local z = hit and self:_zone(hit)
         Debug.event(string.format("tap %d,%d -> %s", pos.x, pos.y, hit and ("P" .. hit.index .. " " .. tostring(z and z.zone)) or "center/menu"))
     end
