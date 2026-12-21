@@ -1,12 +1,12 @@
 # Aceitação no Kindle
 
 Plugin instalado em `koreader/plugins/lifecounter.koplugin` (com `config.lua` apontando para
-`https://<nome>.<sua-conta>.workers.dev/v1/`). Abrir: KOReader → menu de cima → Mais ferramentas → **Cryo MTG Life Counter**.
+`https://<nome>.<sua-conta>.workers.dev/v1/`). Abrir: KOReader → menu de cima → Mais ferramentas → **SAMV MTG Life Counter**.
 
 Marque cada item depois de testar no aparelho.
 
 ## Idioma
-- [ ] Instalação nova (sem `lifecounter_lang`): tudo em inglês, jogadores P1..P6, título "Cryo MTG Life Counter (vN)".
+- [ ] Instalação nova (sem `lifecounter_lang`): tudo em inglês, jogadores P1..P6, rodapé "SAMV MTG Life Counter · vN" na tela inicial.
 - [ ] Tela inicial: botão com as bandeiras do Reino Unido ("English") e do Brasil ("Português"); a ativa tem borda grossa e nome em negrito.
 - [ ] Tocar na bandeira do Brasil muda na hora para português (J1..J6, "dano de comandante de J4"); fechar e abrir de novo mantém o português.
 - [ ] Tocar na bandeira já ativa não faz nada.
@@ -28,12 +28,21 @@ Marque cada item depois de testar no aparelho.
 - [ ] "OK · voltar ao jogo" fecha o campo e o jogo mostra os números novos.
 - [ ] "MENU" na barra central abre o menu.
 
+## Telas e temas
+- [ ] Tela inicial: logo da SAMV no alto; botões Continuar partida (só com partida salva), Nova partida, Atualizar, "Tema: <nome>", as bandeiras e Sair; rodapé "SAMV MTG Life Counter · vN".
+- [ ] Nova partida (uma tela só): Jogadores 2..6, Vida inicial 20 (Duelo) ou 40 (Commander), Mesa de 4 (cinza e sem toque fora dos 4 jogadores, com "só com 4 jogadores"), Voltar e Começar. Abrir de novo traz as últimas escolhas marcadas; Voltar não muda nada.
+- [ ] Instalação nova (sem `lifecounter_theme`): tema Fantástico.
+- [ ] "Tema: <nome>" abre a tela de temas: 7 opções (Clássico, Fantástico, Moderno, Medieval, Mágico, Enriquecido, Xilogravura), cada uma desenhada no próprio tema, a atual marcada, e Voltar. Tocar num tema aplica na hora e volta à tela inicial já no tema novo; fechar e abrir o app mantém o tema; uma partida salva continua com os mesmos números.
+- [ ] Em cada tema: Nova partida, tela de jogo (2, 4 em fileiras, 4 um de cada lado e 6 jogadores), campo de dano e de veneno, "Quem começa?" e tempo de partida legíveis e sem texto cortado.
+- [ ] Em cada tema, a tela de jogo só tem preto e branco (sem cinza): depois de vários toques seguidos nos painéis não fica sujeira nem fantasma do número anterior.
+- [ ] Clássico: igual ao visual de antes dos temas.
+
 ## Continuidade
 - [ ] "Sair" / "Exit" (tela inicial ou menu da partida) sai do KOReader e volta à tela inicial do Kindle; o atalho
-  "Cryo MTG Life Counter" da biblioteca (capa "CRYO" com floco de neve) abre de novo e "Continuar partida" mostra os mesmos números.
+  "SAMV MTG Life Counter" da biblioteca (a capa continua a antiga, "CRYO" com floco de neve; um atalho já instalado com o nome antigo é trocado sozinho ao abrir o app) abre de novo e "Continuar partida" mostra os mesmos números.
 - [ ] "Voltar ao menu principal" (menu da partida) mostra a tela inicial; "Continuar partida" volta à mesma partida.
 - [ ] Deixar o Kindle dormir e acordar no meio da partida: números mantidos.
-- [ ] Menu (barra central): sem "Reiniciar partida"; "Nova partida" vai direto para a escolha de jogadores (sem confirmação).
+- [ ] Menu (barra central): sem "Reiniciar partida"; "Nova partida" vai direto para a tela Nova partida (sem confirmação).
 - [ ] Número de variação: toques seguidos mostram a soma ("-6") em cima da vida, do dano de comandante e do veneno; some 3 s depois do último toque.
 - [ ] Sem Wi-Fi o jogo funciona normalmente.
 
@@ -44,7 +53,7 @@ Marque cada item depois de testar no aparelho.
 - [ ] Versão quebrada de propósito: o plugin volta sozinho para a anterior.
 
 Resultados e observações:
-- [ ] 4 jogadores → tela "Formato da mesa" com as prévias (duas fileiras | um de cada lado), o último usado destacado. Um de cada lado: 4 triângulos (diagonais), cada um virado para a sua borda; ± pela metade do triângulo; campo de comandante/veneno dos laterais deitado para o jogador; botão redondo no centro abre o menu.
+- [ ] Nova partida com 4 jogadores → seção "Mesa de 4" com as prévias (duas fileiras | um de cada lado), o último usado destacado. Um de cada lado: 4 triângulos (diagonais), cada um virado para a sua borda; ± pela metade do triângulo; campo de comandante/veneno dos laterais deitado para o jogador; botão redondo no centro abre o menu.
 - [ ] Segurar o −/+ (vida e dano de comandante): ±10 na hora e mais ±10 a cada ~1 s até soltar; o número de variação soma tudo; cada passo só atualiza o painel (sem piscar a tela toda).
 - [ ] Menu → "Quem começa?": número troca no centro (só aquele quadrado atualiza), para num jogador de 1 a N; o painel dele mostra "J3 começa" virado para ele; some na 1ª mudança de vida ou em 15 s.
 - [ ] Debug: segurar 5 s "Voltar ao menu principal" liga/desliga (aviso curto); barra no pé com contador por segundo que PAUSA no descanso e volta ao acordar; "Log de debug" no menu da partida; arquivo settings/lifecounter_debug.log.

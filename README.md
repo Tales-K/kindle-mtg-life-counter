@@ -1,6 +1,6 @@
-# Cryo MTG Life Counter for Kindle
+# SAMV MTG Life Counter for Kindle
 
-**Cryo MTG Life Counter** is a **Magic: The Gathering** (Commander) life counter built as a plugin for
+**SAMV MTG Life Counter** is a **Magic: The Gathering** (Commander) life counter built as a plugin for
 [KOReader](https://github.com/koreader/koreader) on a **jailbroken Kindle**.
 
 The idea: put the Kindle in the middle of the table instead of a phone, with each player reading
@@ -29,6 +29,7 @@ their own panel facing their side. Inspired by LifeTap.
 - **Game saved on every tap**: closing KOReader or running out of battery does not lose the game
   ("Continue game" on the start screen). "Back to main menu", in the in-game menu, returns to the
   start screen without erasing anything.
+- **Seven themes** for the whole app, Fantasy by default (see [Themes](#themes)).
 - **English or Portuguese** (English by default): on the start screen, tap the UK or Brazil flag.
   The choice is stored in `lifecounter_lang`, in KOReader's settings folder. Players are P1..P6 in
   English and J1..J6 in Portuguese.
@@ -89,9 +90,9 @@ their own panel facing their side. Inspired by LifeTap.
    ```
 
 3. **Eject and open KOReader once.** Eject the Kindle safely, then start KOReader. The app is at
-   **Tools -> More tools -> Cryo MTG Life Counter**.
+   **Tools -> More tools -> SAMV MTG Life Counter**.
 
-4. **Library shortcut.** On the first launch, the app installs a "book" named **Cryo MTG Life Counter**
+4. **Library shortcut.** On the first launch, the app installs a "book" named **SAMV MTG Life Counter**
    in the Kindle library (it copies `contador-mtg.sh` to `/mnt/us/documents`). This needs the
    **scriptlet** support from the Universal Hotfix. Tapping it opens KOReader directly in the counter,
    and **Exit** closes KOReader and returns to the Kindle home screen. If you delete the shortcut,
@@ -99,16 +100,18 @@ their own panel facing their side. Inspired by LifeTap.
 
 5. **Optional extras:**
    - **KUAL:** the `kual/lifecounter` folder, copied to `extensions/` (the script does it in USB mode),
-     adds a "Cryo MTG Life Counter" entry that opens KOReader already inside the counter.
+     adds a "SAMV MTG Life Counter" entry that opens KOReader already inside the counter.
    - **Gesture:** in KOReader, Settings -> Taps and gestures, bind a gesture to the
-     **"Cryo MTG Life Counter"** action (Dispatcher).
+     **"SAMV MTG Life Counter"** action (Dispatcher).
 
 ## Quick usage
 
-- **4 players, two layouts:** after picking 4 players, tap the preview of the table you want: two rows,
-  or one per side (the screen split along both diagonals into four triangles, one per edge of the table,
-  P1 bottom then clockwise, each facing its player; the round button in the middle opens the menu).
-  The last layout used is highlighted next time.
+- **New game:** one screen with everything. Pick the number of players (2 to 6), the starting life
+  (20, Duel, or 40, Commander) and, with 4 players, the table layout, then tap **Start** (**Back**
+  returns to the start screen). Two layouts for 4 players: two rows, or one per side (the screen split
+  along both diagonals into four triangles, one per edge of the table, P1 bottom then clockwise, each
+  facing its player; the round button in the middle opens the menu). The last choices are selected
+  next time.
 - **Panels:** tap the right half of a panel for +1 and the left half for -1 (from that player's side of the table); **hold** for +/-10, and keep holding to add another 10 every second until you let go.
 - **Recent change:** a small number above the counter shows how much it just changed (six taps on -1 show "-6");
   taps in a row add up, and it disappears 3 seconds after the last one. Works for life, commander damage and poison.
@@ -123,6 +126,7 @@ their own panel facing their side. Inspired by LifeTap.
   table), once facing each side of the table: "23min", "1h05". It changes once a minute and starts over on
   New game; it counts wall-clock time, so a Kindle sleeping in the middle of a match still counts.
 - **Language:** pick the flag on the start screen (English by default).
+- **Theme:** the "Theme: ..." button on the start screen opens the theme picker (see [Themes](#themes)).
 - **Screen stays on:** during a game the Kindle does not sleep from inactivity, until 30 minutes without a
   touch (KOReader's own auto-suspend waits too). The power button and the cover still put it to sleep at any time.
 - **No more freeze after a quiet game (Kindle):** KOReader 2025.10 and 2026.07 can freeze at 100% CPU when an
@@ -130,6 +134,18 @@ their own panel facing their side. Inspired by LifeTap.
   fixed upstream in [#16567](https://github.com/koreader/koreader/pull/16567)); the app applies the same fix to
   KOReader's AutoSuspend at runtime.
 - **Saving:** the game is saved on every tap.
+
+## Themes
+
+Seven looks for the whole app (start screen, New game, the table and the menus): **Classic** (the
+original look), **Fantasy** (the default), **Modern**, **Medieval**, **Magical**, **Living Valley** and
+**Woodcut**. On the start screen, tap **Theme: ...** to open the picker: each option is drawn in its
+own theme, and tapping one applies it right away and returns to the start screen. The choice is stored
+in `lifecounter_theme`, in KOReader's settings folder; an ongoing game keeps its numbers.
+
+Menus may use gray, but the game table is always pure black and white in every theme, so the fast
+e-ink refresh used on each tap leaves no smudges. The theme images live in
+`lifecounter.koplugin/assets/<theme>/`; the scripts that generate them are in `tools/theme_assets/`.
 
 ## Debug mode (hidden)
 
@@ -230,10 +246,13 @@ lifecounter.koplugin/   KOReader plugin
   main.lua, app.lua       plugin entry point, menu and actions
   core/                   game rules, saving, geometry, updater (testable on a PC)
   ui/                     screens and panel drawing
+  ui/themes/              one file per theme (base.lua documents the hooks)
+  assets/, fonts/         theme images (assets/<theme>/) and bundled fonts
   shortcut/               library shortcut script (generated by tools/make_shortcut.py)
 kual/lifecounter/       optional KUAL entry
 worker/                 Cloudflare Worker for updates (+ tests)
 tools/                  release build, push to Kindle, screenshot, shortcut generator
+  theme_assets/           generators of the theme images
 tests/                  Lua tests (luajit tests/run.lua)
 docs/                   development loop, acceptance and project notes (mostly in Portuguese)
 ```

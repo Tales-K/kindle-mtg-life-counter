@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <extension>
 	<information>
-		<name>Cryo MTG Life Counter</name>
+		<name>SAMV MTG Life Counter</name>
 		<version>1.0</version>
 		<author>Tales-K</author>
 		<id>lifecounter</id>

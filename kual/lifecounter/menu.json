@@ -1,7 +1,7 @@
 {
 	"items": [
 		{
-			"name": "Cryo MTG Life Counter",
+			"name": "SAMV MTG Life Counter",
 			"priority": 1,
 			"action": "./bin/launch.sh",
 			"exitmenu": true,

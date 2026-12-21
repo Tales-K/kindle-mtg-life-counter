@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Gera lifecounter.koplugin/shortcut/contador-mtg.sh: o atalho ("scriptlet") que aparece
-como livro na biblioteca do Kindle (Universal Hotfix) e abre o KOReader ja no Cryo MTG Life Counter.
+como livro na biblioteca do Kindle (Universal Hotfix) e abre o KOReader ja no SAMV MTG Life Counter.
 O nome do arquivo continua contador-mtg.sh para o atalho ja instalado ser trocado no lugar.
 A capa vai embutida no cabecalho # Icon: como PNG em base64. Precisa de Pillow so para gerar.
 
@@ -70,12 +70,12 @@ def script(png):
     b64 = base64.b64encode(png).decode()
     return (
         "#!/bin/sh\n"
-        "# Name: Cryo MTG Life Counter\n"
+        "# Name: SAMV MTG Life Counter\n"
         "# Author: Tales-K\n"
         f"# Icon: data:image/png;base64,{b64}\n"
         "# DontUseFBInk\n"
         "# Atalho da biblioteca (gerado por tools/make_shortcut.py): abre o KOReader ja dentro do\n"
-        "# Cryo MTG Life Counter, como a entrada do KUAL. O plugin copia este arquivo para /mnt/us/documents.\n"
+        "# SAMV MTG Life Counter, como a entrada do KUAL. O plugin copia este arquivo para /mnt/us/documents.\n"
         "export LIFECOUNTER_AUTOSTART=1\n"
         "/mnt/us/koreader/koreader.sh --kual >/dev/null 2>&1 &\n"
     )

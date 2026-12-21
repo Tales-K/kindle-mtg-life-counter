@@ -55,7 +55,7 @@ xwd -root -display :5 -silent > tela.xwd   # ou tools/screenshot.py trocando -id
 ## Kindle
 
 - Pelo USB (modo pendrive): `tools/push_to_kindle.sh --usb`, ejetar, e abrir o KOReader no Kindle.
-  Em "Mais ferramentas" fica "Cryo MTG Life Counter".
+  Em "Mais ferramentas" fica "SAMV MTG Life Counter".
 - Pelo SSH (mais rápido, sem cabo): ligar o SSH no KOReader (menu de rede) e usar
   `tools/push_to_kindle.sh --ssh usuario@IP porta`.
 - O script nunca mexe em `config.lua`, `version.txt` nem `pending.marker` no aparelho.
