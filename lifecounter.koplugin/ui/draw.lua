@@ -9,9 +9,119 @@ local Screen = Device.screen
 local Draw = {}
 
 local BLACK = Blitbuffer.COLOR_BLACK
-local BOLD_FONT = "NotoSans-Bold.ttf"
 local CAP = 0.714 -- altura dos algarismos/maiusculas da Noto Sans, em fracao do tamanho da fonte
 Draw.CAP = CAP
+
+-- Fontes por papel ("regular", "bold", "number" e outros que um tema nomear), vindas do tema atual
+-- (ui/theme chama Draw.use_fonts). Cada fonte e um nome do KOReader ("cfont", "NotoSans-Bold.ttf")
+-- ou um arquivo do plugin ("fonts/C059-Bold.otf"). Papel sem fonte: number -> bold -> regular.
+local DEFAULT_FONTS = { regular = "cfont", bold = "NotoSans-Bold.ttf", number = "NotoSans-Bold.ttf" }
+local FALLBACK = { number = "bold", bold = "regular" }
+-- Altura das maiusculas ja conhecida (a Noto do classico fica exatamente como antes).
+local KNOWN_CAPS = { cfont = CAP, ["NotoSans-Bold.ttf"] = CAP, ["NotoSans-Regular.ttf"] = CAP }
+local fonts, caps = DEFAULT_FONTS, {}
+
+-- Pasta do plugin (absoluta): App.open grava; sem isso, deduz do caminho deste arquivo.
+local function absolute(p)
+    if p:sub(1, 1) == "/" then return p end
+    local lfs = require("libs/libkoreader-lfs")
+    return (lfs.currentdir() .. "/" .. p:gsub("^%./", ""))
+end
+
+function Draw.plugin_dir()
+    if not Draw._plugin_dir then
+        local src = debug.getinfo(1, "S").source:gsub("^@", "")
+        Draw._plugin_dir = absolute(src:match("^(.*)/ui/[^/]*$") or ".")
+    end
+    return Draw._plugin_dir
+end
+
+function Draw.set_plugin_dir(p)
+    Draw._plugin_dir = p and absolute(p) or nil
+end
+
+-- Troca as fontes (e alturas de maiuscula fixas, opcionais) por papel; devolve as anteriores.
+function Draw.use_fonts(f, c)
+    local pf, pc = fonts, caps
+    fonts, caps = f or DEFAULT_FONTS, c or {}
+    return pf, pc
+end
+
+local function role_of(v)
+    if type(v) == "string" then return v end
+    return v and "bold" or "regular"
+end
+Draw.role_of = role_of
+
+-- O Font:getFace do KOReader so abre caminhos relativos a pasta de fontes dele ("./fonts"):
+-- um arquivo do plugin vira um caminho relativo que sobe ate a raiz e desce ate ele.
+local plugin_names = {}
+local function plugin_font(spec)
+    if plugin_names[spec] then return plugin_names[spec] end
+    local FontList = require("fontlist")
+    local base = absolute(FontList.fontdir)
+    local depth = 0
+    for _ in base:gmatch("[^/]+") do depth = depth + 1 end
+    local name = string.rep("../", depth) .. (Draw.plugin_dir() .. "/" .. spec):gsub("^/+", "")
+    plugin_names[spec] = name
+    return name
+end
+
+local function font_spec(role)
+    local r = role
+    while r and not fonts[r] do r = FALLBACK[r] or (r ~= "regular" and "regular" or nil) end
+    return r and fonts[r] or DEFAULT_FONTS[role] or DEFAULT_FONTS.regular
+end
+
+local function font_name(role)
+    local spec = font_spec(role)
+    if spec:sub(1, 6) == "fonts/" then return plugin_font(spec) end
+    return spec
+end
+
+-- Fonte com tamanho em pixels de verdade (o KOReader escala o tamanho pela tela).
+local px_ratio
+local warned = {}
+local function face(px, role)
+    px_ratio = px_ratio or (Screen:scaleBySize(1000) / 1000)
+    local size = math.max(4, math.floor(px / px_ratio + 0.5))
+    local name = font_name(role)
+    local f = Font:getFace(name, size)
+    if not f then
+        if not warned[name] then
+            warned[name] = true
+            require("logger").warn("lifecounter: font not found", name)
+        end
+        f = Font:getFace(role == "regular" and DEFAULT_FONTS.regular or DEFAULT_FONTS.bold, size)
+    end
+    return f
+end
+
+function Draw.face(px, role)
+    return face(px, role_of(role))
+end
+
+-- Tamanho do KOReader (o que Font:getFace recebe) em pixels.
+function Draw.ko(size)
+    return Screen:scaleBySize(size)
+end
+
+-- Altura das maiusculas (fracao do tamanho) da fonte do papel: fixa pelo tema, conhecida, ou
+-- medida uma vez no "H" da fonte (guardada por fonte).
+local cap_cache = {}
+function Draw.cap(role)
+    role = role_of(role)
+    if caps[role] then return caps[role] end
+    local name = font_name(role)
+    local c = KNOWN_CAPS[name] or cap_cache[name]
+    if c then return c end
+    local f = face(200, role)
+    local ok, g = pcall(f.ftsize.renderGlyph, f.ftsize, 72) -- "H"
+    c = (ok and g and g.t > 0) and g.t / f.size or CAP
+    if ok and g and g.bb then g.bb:free() end
+    cap_cache[name] = c
+    return c
+end
 
 -- A tela esta visivel (nenhuma tela cheia por cima)? Para nao redesenhar o que esta escondido:
 -- ao voltar para cima, o fechamento de quem cobria ja redesenha tudo.
@@ -36,47 +146,48 @@ function Draw.orient(bb, rotation)
     return r
 end
 
-function Draw.fit_text(text, max_w, max_h, size, bold)
+-- Texto que cabe em (max_w x max_h): reduz a fonte ate caber, nunca corta. px em pixels;
+-- role: papel da fonte (ou true = "bold").
+function Draw.fit_text(text, max_w, max_h, px, role, color)
+    role = role_of(role)
     local tw
-    while size >= 6 do
-        tw = TextWidget:new{ text = text, face = Font:getFace("cfont", size), bold = bold, fgcolor = BLACK }
+    while px >= 6 do
+        tw = TextWidget:new{ text = text, face = face(px, role), fgcolor = color or BLACK, padding = 0 }
         local s = tw:getSize()
         if s.w <= max_w and s.h <= max_h then return tw end
         tw:free()
-        size = math.floor(size * 0.9)
+        px = math.floor(px * 0.9)
     end
-    return TextWidget:new{ text = text, face = Font:getFace("cfont", 6), bold = bold, fgcolor = BLACK }
+    return TextWidget:new{ text = text, face = face(6, role), fgcolor = color or BLACK, padding = 0 }
 end
 
-function Draw.centered(bb, r, text, size, bold)
-    local tw = Draw.fit_text(text, r.w - 16, r.h - 16, size, bold)
+-- Texto centrado no retangulo (com folga de 8 px), reduzido ate caber; a altura das maiusculas
+-- fica no meio (assim fontes com ascendentes diferentes ficam igualmente centradas).
+function Draw.centered(bb, r, text, px, role, color)
+    local tw = Draw.fit_text(text, r.w - 16, r.h - 16, px, role, color)
     local s = tw:getSize()
-    tw:paintTo(bb, r.x + math.floor((r.w - s.w) / 2), r.y + math.floor((r.h - s.h) / 2))
+    local cap = Draw.cap(role) * tw.face.size
+    tw:paintTo(bb, r.x + math.floor((r.w - s.w) / 2), math.floor(r.y + r.h / 2 + cap / 2 - tw:getBaseline() + 0.5))
     tw:free()
 end
 
-function Draw.box(bb, r, width)
-    bb:paintBorder(r.x, r.y, r.w, r.h, width or 2, BLACK)
+function Draw.box(bb, r, width, color)
+    bb:paintBorder(r.x, r.y, r.w, r.h, width or 2, color or BLACK)
 end
 
--- Fonte com tamanho em pixels de verdade (o KOReader escala o tamanho pela tela).
-local px_ratio
-local function face(px, bold)
-    px_ratio = px_ratio or (Screen:scaleBySize(1000) / 1000)
-    return Font:getFace(bold and BOLD_FONT or "cfont", math.max(4, math.floor(px / px_ratio + 0.5)))
-end
-
-local function widget(text, px, bold, color)
-    return TextWidget:new{ text = text, face = face(px, bold), fgcolor = color or BLACK, padding = 0 }
+local function widget(text, px, role, color)
+    return TextWidget:new{ text = text, face = face(px, role), fgcolor = color or BLACK, padding = 0 }
 end
 
 -- Texto com a altura das maiusculas centrada em cy. align: "center" (x = centro), "left", "right".
+-- opts: font (papel da fonte; sem ele, bold = true usa "bold" e o resto "regular"), color, align.
 -- Devolve a largura desenhada.
 function Draw.text(bb, x, cy, text, px, opts)
     opts = opts or {}
-    local tw = widget(text, px, opts.bold, opts.color)
+    local role = opts.font or role_of(opts.bold)
+    local tw = widget(text, px, role, opts.color)
     local w = tw:getSize().w
-    local cap = CAP * tw.face.size
+    local cap = Draw.cap(role) * tw.face.size
     local y = math.floor(cy + cap / 2 - tw:getBaseline() + 0.5)
     local left = x
     if opts.align == "left" then left = x
@@ -87,35 +198,57 @@ function Draw.text(bb, x, cy, text, px, opts)
     return w
 end
 
-function Draw.text_width(text, px, bold)
-    local tw = widget(text, px, bold)
+-- role: papel da fonte (ou true = "bold", nil = "regular").
+function Draw.text_width(text, px, role)
+    local tw = widget(text, px, role_of(role))
     local w = tw:getSize().w
     tw:free()
     return w
 end
 
+-- Cabe numa linha (largura max_w) no tamanho px?
+function Draw.fits(text, max_w, px, role)
+    return Draw.text_width(text, px, role) <= max_w
+end
+
 -- Etiqueta "P3 comeca": pilula cheia na cor fg com o texto na cor bg. align como Draw.text.
-function Draw.badge(bb, x, cy, text, px, fg, bg, align)
-    local w = Draw.text_width(text, px, true)
+function Draw.badge(bb, x, cy, text, px, fg, bg, align, role)
+    role = role or "bold"
+    local w = Draw.text_width(text, px, role)
     local pad = math.floor(px * 0.45)
     local left = align == "left" and x - pad or x - w / 2 - pad
     Draw.fill_round(bb, { x = math.floor(left), y = math.floor(cy - px * 0.8), w = math.floor(w + 2 * pad), h = math.floor(px * 1.6) },
         fg, math.floor(px * 0.5))
-    Draw.text(bb, left + pad, cy, text, px, { bold = true, color = bg, align = "left" })
+    Draw.text(bb, left + pad, cy, text, px, { font = role, color = bg, align = "left" })
+end
+
+-- Algarismo mais largo da fonte (as fontes dos temas nem sempre tem algarismos de largura igual).
+local widest = {}
+local function widest_digit(role)
+    local name = font_name(role)
+    if widest[name] then return widest[name] end
+    local best, best_w = "0", -1
+    for d = 0, 9 do
+        local w = Draw.text_width(tostring(d), 100, role)
+        if w > best_w then best, best_w = tostring(d), w end
+    end
+    widest[name] = best
+    return best
 end
 
 -- Maior tamanho (px) em que `text` cabe em max_w de largura e max_h de altura de algarismo.
--- Os algarismos da Noto tem a mesma largura, entao o resultado vale para qualquer numero com
--- a mesma quantidade de caracteres (guardado em cache).
+-- Mede com o algarismo mais largo repetido, entao o resultado vale para qualquer numero com a
+-- mesma quantidade de caracteres (guardado em cache). role: papel da fonte (true = "bold").
 local fit_cache = {}
-function Draw.fit_px(text, max_w, max_h, bold)
-    local probe = string.rep("0", #text)
-    local key = table.concat({ probe, max_w, max_h, bold and 1 or 0 }, ":")
+function Draw.fit_px(text, max_w, max_h, role)
+    role = role_of(role)
+    local probe = string.rep(widest_digit(role), #text)
+    local key = table.concat({ font_name(role), probe, max_w, max_h }, ":")
     if fit_cache[key] then return fit_cache[key] end
-    local lo, hi = 8, math.max(8, math.floor(max_h / CAP))
+    local lo, hi = 8, math.max(8, math.floor(max_h / Draw.cap(role)))
     while lo < hi do
         local mid = math.floor((lo + hi + 1) / 2)
-        local tw = widget(probe, mid, bold)
+        local tw = widget(probe, mid, role)
         local w = tw:getSize().w
         tw:free()
         if w <= max_w then lo = mid else hi = mid - 1 end
@@ -266,12 +399,9 @@ function Draw.flag(bb, lang, cx, cy, h)
     bb:paintBorder(x - 2, y - 2, w + 4, h + 4, 2, BLACK)
 end
 
--- Cabe numa linha (largura max_w) no tamanho dado?
-function Draw.fits(text, max_w, size, bold)
-    local tw = TextWidget:new{ text = text, face = Font:getFace("cfont", size), bold = bold, fgcolor = BLACK }
-    local ok = tw:getSize().w <= max_w
-    tw:free()
-    return ok
+-- Imagem do plugin (PNG/SVG) no retangulo, ja no tamanho, com cache: ver ui/images.
+function Draw.image(bb, path, x, y, w, h, opts)
+    return require("ui/images").draw(bb, path, x, y, w, h, opts)
 end
 
 return Draw

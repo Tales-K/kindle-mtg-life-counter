@@ -222,10 +222,12 @@ function Debug.paint(bb, w, h)
     local head = string.format("#%d %s%s  %s%s", Debug.ticks, os.date("%H:%M:%S"), Debug.paused and " PAUSED" or "", Debug.status(), Debug.top_note())
     local lines = { head }
     for _, l in ipairs(Debug.last_lines(2)) do lines[#lines + 1] = l end
+    local pf, pc = Draw.use_fonts(nil) -- a barra fica sempre na Noto, qualquer que seja o tema
     for i, l in ipairs(lines) do
         if #l > 95 then l = l:sub(1, 95) end
         Draw.text(bb, 8, r.y + 4 + (i - 0.5) * lh, l, px, { bold = i == 1, align = "left" })
     end
+    Draw.use_fonts(pf, pc)
 end
 
 return Debug

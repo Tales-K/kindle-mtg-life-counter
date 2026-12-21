@@ -23,6 +23,7 @@ end
 
 function LogScreen:paintTo(bb, x, y)
     local w, h = self.dimen.w, self.dimen.h
+    local pf, pc = Draw.use_fonts(nil) -- o log fica sempre na Noto, qualquer que seja o tema
     bb:paintRect(0, 0, w, h, Blitbuffer.COLOR_WHITE)
     local k = h / 1448
     local px, lh = math.floor(18 * k), math.floor(31 * k)
@@ -32,6 +33,7 @@ function LogScreen:paintTo(bb, x, y)
         if #l > 100 then l = l:sub(1, 100) end
         Draw.text(bb, 10, y0 + (i - 1) * lh, l, px, { align = "left" })
     end
+    Draw.use_fonts(pf, pc)
     require("ui/debug").paint(bb, w, h)
 end
 
