@@ -8,7 +8,6 @@ A capa vai embutida no cabecalho # Icon: como PNG em base64. Precisa de Pillow s
 """
 import base64
 import io
-import math
 import sys
 from pathlib import Path
 
@@ -16,30 +15,21 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "lifecounter.koplugin" / "shortcut" / "contador-mtg.sh"
-FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-
-
-def snowflake(d, cx, cy, r, width, fill):
-    """Floco de neve de 6 bracos, cada um com dois pares de galhos em V."""
-    for k in range(6):
-        a = math.radians(90 + 60 * k)
-        ux, uy = math.cos(a), -math.sin(a)
-        d.line([(cx, cy), (cx + ux * r, cy + uy * r)], fill=fill, width=width)
-        for t, size in ((0.45, 0.30), (0.75, 0.22)):
-            bx, by = cx + ux * r * t, cy + uy * r * t
-            for side in (-1, 1):
-                b = a + side * math.radians(45)
-                d.line([(bx, by), (bx + math.cos(b) * r * size, by - math.sin(b) * r * size)], fill=fill, width=width)
-    d.ellipse([cx - width, cy - width, cx + width, cy + width], fill=fill)
+FONT = str(ROOT / "lifecounter.koplugin" / "fonts" / "C059-Bold.otf")
+LOGO = ROOT / "lifecounter.koplugin" / "assets" / "common" / "samv_logo_full_gray.png"
 
 
 def icon_png(w=300, h=400, s=4):
-    """Capa: fundo preto, floco de neve, "CRYO" grande e "MTG Life Counter" embaixo.
+    """Capa: fundo preto com filete branco, o logo da SAMV em cima e "MTG Life Counter" embaixo.
     Desenhada 4x maior e reduzida (bordas suaves), em tons de cinza."""
     W, H = w * s, h * s
     im = Image.new("L", (W, H), 0)
     d = ImageDraw.Draw(im)
     d.rectangle([10 * s, 10 * s, W - 11 * s, H - 11 * s], outline=255, width=6 * s)
+    logo = Image.open(LOGO).convert("L")
+    side = 276 * s
+    logo = logo.resize((side, side), Image.LANCZOS)
+    im.paste(logo, ((W - side) // 2, 22 * s))
 
     def fit(text, max_w, size):
         while True:
@@ -53,12 +43,10 @@ def icon_png(w=300, h=400, s=4):
         x0, y0, x1, y1 = d.textbbox((0, 0), text, font=font)
         d.text(((W - (x1 - x0)) / 2 - x0, y * s - y0), text, font=font, fill=255)
 
-    snowflake(d, W / 2, 108 * s, 66 * s, 9 * s, 255)
-    centered("CRYO", fit("CRYO", 236, 100), 196)
-    d.line([(60 * s, 300 * s), (W - 60 * s, 300 * s)], fill=255, width=3 * s)
+    d.line([(60 * s, 308 * s), (W - 60 * s, 308 * s)], fill=255, width=3 * s)
     small = fit("Life Counter", 220, 40)
-    centered("MTG", small, 314)
-    centered("Life Counter", small, 352)
+    centered("MTG", small, 320)
+    centered("Life Counter", small, 354)
     # 16 tons, como o e-ink: deixa o PNG (e o cabecalho do atalho) bem menor.
     im = im.resize((w, h), Image.LANCZOS).point(lambda v: (v // 17) * 17)
     buf = io.BytesIO()
