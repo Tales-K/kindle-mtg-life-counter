@@ -16,8 +16,10 @@ local socket = require("socket")
 local Menus = require("core.menus")
 local Messages = require("core.update_messages")
 local RollbackNotice = require("core.rollback_notice")
+local PlayersPref = require("core.players_pref")
 local SeatingPref = require("core.seating_pref")
 local Store = require("core.store")
+local Theme = require("ui/theme")
 
 local App = {}
 
@@ -26,10 +28,14 @@ local t = I18n.t
 
 -- Idioma escolhido na tela inicial ("en"/"pt"); sem o arquivo, ingles.
 local function lang_path() return DataStorage:getSettingsDir() .. "/lifecounter_lang" end
--- Ultimo formato da mesa de 4 ("rows"/"sides"), destacado na tela de formato.
 local function notice_path() return DataStorage:getSettingsDir() .. "/lifecounter_update" end
 local UpdateNotice = require("core.update_notice")
+-- Ultimo formato da mesa de 4 ("rows"/"sides") e ultimo numero de jogadores: a selecao inicial
+-- da tela Nova partida.
 local function seating_path() return DataStorage:getSettingsDir() .. "/lifecounter_seating" end
+local function players_path() return DataStorage:getSettingsDir() .. "/lifecounter_players" end
+-- Tema escolhido (core/theme_pref); sem o arquivo, o padrao.
+local function theme_path() return DataStorage:getSettingsDir() .. "/lifecounter_theme" end
 
 local function confirm(text, ok_text, ok_callback)
     UIManager:show(ConfirmBox:new{ text = text, ok_text = ok_text, cancel_text = t("cancel"), ok_callback = ok_callback })
@@ -43,12 +49,17 @@ local function show_menu(title, items)
     return w
 end
 
+-- Telas de menu do tema (inicial, Nova partida, temas): "full" se o tema pedir (areas pretas grandes).
+local function show_screen(w)
+    if Theme.current().menu_refresh == "full" then UIManager:show(w, "full") else UIManager:show(w, "ui") end
+end
+
 -- Junta os itens de core/menus (texto + id) com as acoes do app (callback, stay) pelo id.
 local function with_actions(items, actions)
     local out = {}
     for i, it in ipairs(items) do
         local a = actions[it.id] or {}
-        out[i] = { text = it.text, kind = it.kind, callback = a.callback, stay = a.stay, on_long_hold = a.on_long_hold }
+        out[i] = { id = it.id, text = it.text, kind = it.kind, callback = a.callback, stay = a.stay, on_long_hold = a.on_long_hold }
     end
     return out
 end
@@ -94,7 +105,7 @@ local function demo_game(n, seating)
     return g
 end
 
-local show_start, show_board, new_game
+local show_start, show_board, show_new_game
 
 -- Kindle acordado durante a partida: cada toque renova; KEEP_AWAKE_S sem toque deixa o descanso
 -- por inatividade voltar. Nao trava o descanso (preventScreenSaver travava tambem o botao e a
@@ -190,8 +201,12 @@ show_board = function(plugin, store, game)
                     local r = Debug.bar_rect(menu.dimen.w, menu.dimen.h)
                     UIManager:setDirty(menu, function() return "ui", require("ui/geometry"):new(r) end)
                 end },
+                -- Nova partida por cima do menu: Voltar volta ao menu; Comecar fecha esta partida e o menu.
                 new = { stay = true, callback = function(menu)
-                    new_game(plugin, store, menu, close_board)
+                    show_new_game(plugin, store, function()
+                        close_board()
+                        menu:close()
+                    end)
                 end },
                 exit = { callback = function()
                     close_board()
@@ -220,59 +235,45 @@ show_board = function(plugin, store, game)
     return board
 end
 
-local function choose_life(plugin, store, count, seating)
-    local items = {}
-    for _, life in ipairs({ 20, 30, 40, 50 }) do
-        items[#items + 1] = { text = life == 40 and t("life_default", { n = life }) or tostring(life), callback = function()
+-- Tela Nova partida. leave(): fecha quem abriu (tela inicial ou partida + menu) depois que a
+-- partida nova ja esta na tela. A partida salva so e trocada no Comecar (Voltar nao perde nada).
+show_new_game = function(plugin, store, leave)
+    local NewGameScreen = require("ui/new_game_screen")
+    local screen
+    screen = NewGameScreen:new{
+        players = PlayersPref.load(Fs, players_path()),
+        seating = SeatingPref.load(Fs, seating_path()),
+        on_back = function() screen:close() end,
+        on_start = function(count, life, seating)
+            PlayersPref.save(Fs, players_path(), count)
+            if count == 4 then SeatingPref.save(Fs, seating_path(), seating == "sides" and "sides" or "rows") end
             local game = Game.new(count, life, seating)
             store:save(game:to_table())
             show_board(plugin, store, game)
-        end }
-    end
-    items[#items + 1] = { text = t("back"), stay = true, callback = function(menu)
-        menu:close()
-        App.pick_players(plugin, store)
-    end }
-    show_menu(t("life_title"), items)
+            if leave then leave() end
+            screen:close()
+        end,
+    }
+    show_screen(screen)
+    return screen
 end
 
--- 4 jogadores: duas previas (duas fileiras | um de cada lado); toque numa escolhe e vira o padrao.
-local function choose_format(plugin, store)
-    local last = SeatingPref.load(Fs, seating_path())
-    local f, back = Menus.formats()[1], Menus.formats()[2]
-    show_menu(t("format_title"), {
-        { text = f.text, kind = f.kind, weight = f.weight, active = last, callback = function(menu, pos, rect)
-            local v = Menus.format_at(rect, pos.x)
-            SeatingPref.save(Fs, seating_path(), v)
-            choose_life(plugin, store, 4, SeatingPref.game_seating(v))
-        end },
-        { text = back.text, stay = true, callback = function(menu)
-            menu:close()
-            App.pick_players(plugin, store)
-        end },
-    })
-end
-
-function App.pick_players(plugin, store)
-    local items = {}
-    for _, it in ipairs(Menus.players()) do
-        items[#items + 1] = { text = it.text, callback = function()
-            if it.count == 4 then choose_format(plugin, store) else choose_life(plugin, store, it.count) end
-        end }
-    end
-    items[#items + 1] = { text = t("back"), stay = true, callback = function(menu)
-        menu:close()
-        show_start(plugin, store)
-    end }
-    show_menu(t("pick_players_title"), items)
-end
-
--- from_menu: o menu que chamou (sera fechado depois que o proximo estiver na tela).
--- Sem perguntar: a partida salva so e trocada quando a vida inicial e escolhida (voltar nao perde nada).
-new_game = function(plugin, store, from_menu, before)
-    App.pick_players(plugin, store)
-    if before then before() end
-    if from_menu then from_menu:close() end
+-- Tela de temas por cima da tela inicial: tocar num tema grava e reabre a tela inicial nele.
+local function show_themes(plugin, store, start)
+    local ThemeScreen = require("ui/theme_screen")
+    local screen
+    screen = ThemeScreen:new{
+        on_back = function() screen:close() end,
+        on_pick = function(id)
+            Theme.save(Fs, theme_path(), id)
+            require("ui/images").clear()
+            show_start(plugin, store)
+            if start then start:close() end
+            screen:close()
+        end,
+    }
+    show_screen(screen)
+    return screen
 end
 
 local function load_config(plugin)
@@ -355,21 +356,33 @@ end
 show_start = function(plugin, store)
     local saved = load_saved(store)
     start_notice = UpdateNotice.pending(Fs, notice_path(), tonumber(version_of(plugin)) or 0)
-    local items = with_actions(Menus.start(saved ~= nil, start_notice), {
-        continue = { callback = function() show_board(plugin, store, saved) end },
-        new = { stay = true, callback = function(menu) new_game(plugin, store, menu) end },
-        update = { stay = true, callback = function() update(plugin) end },
-        -- Toque numa bandeira escolhe aquele idioma, grava e redesenha a tela inicial na hora.
-        language = { stay = true, callback = function(menu, pos, rect)
-            local lang = Menus.language_at(rect, pos.x)
-            if lang == I18n.lang() then return end
-            I18n.save(Fs, lang_path(), lang)
-            show_start(plugin, store)
-            menu:close()
-        end },
-        exit = { callback = exit_koreader },
-    })
-    start_menu = show_menu(t("start_title", { version = version_of(plugin) }), items)
+    local StartScreen = require("ui/start_screen")
+    local screen
+    screen = StartScreen:new{
+        version = version_of(plugin),
+        items = Menus.start(saved ~= nil, start_notice, Theme.name()),
+        actions = {
+            continue = function()
+                show_board(plugin, store, saved)
+                screen:close()
+            end,
+            new = function() show_new_game(plugin, store, function() screen:close() end) end,
+            update = function() update(plugin) end,
+            theme = function() show_themes(plugin, store, screen) end,
+            -- Toque numa bandeira escolhe aquele idioma, grava e redesenha a tela inicial na hora.
+            language = function(_, x, _, rect)
+                local lang = Menus.language_at(rect, x)
+                if lang == I18n.lang() then return end
+                I18n.save(Fs, lang_path(), lang)
+                show_start(plugin, store)
+                screen:close()
+            end,
+            exit = exit_koreader,
+        },
+    }
+    show_screen(screen)
+    start_menu = screen
+    return screen
 end
 
 local function run_sim()
@@ -465,6 +478,9 @@ function App.open(plugin)
     end
     run_sim_events()
     local store = Store.new(DataStorage:getSettingsDir() .. "/lifecounter_state.lua")
+    require("ui/draw").set_plugin_dir(plugin.path)
+    -- Gancho so de desenvolvimento: LIFECOUNTER_THEME=<id> forca o tema (sem gravar).
+    Theme.load(Fs, theme_path())
     I18n.load(Fs, lang_path())
     -- Gancho so de desenvolvimento: LIFECOUNTER_LANG=en|pt forca o idioma (sem gravar).
     if os.getenv("LIFECOUNTER_LANG") then I18n.set(os.getenv("LIFECOUNTER_LANG")) end
@@ -514,12 +530,19 @@ function App.open(plugin)
     end
 
     show_start(plugin, store)
+    -- Gancho so de desenvolvimento: LIFECOUNTER_SCREEN=new_game|themes abre essa tela por cima da inicial.
+    local screen = os.getenv("LIFECOUNTER_SCREEN")
+    if screen == "new_game" then
+        show_new_game(plugin, store, function() if start_menu then start_menu:close() end end)
+    elseif screen == "themes" then
+        show_themes(plugin, store, start_menu)
+    end
     check_in_background(plugin, store)
     -- Depois de um rollback automatico (versao nova nao abriu), avisa uma vez, por cima do menu.
     if RollbackNotice.take(Fs, plugin.path, DataStorage:getDataDir() .. "/lifecounter_backup") then
         info(t("rollback_notice", { version = version_of(plugin) }))
     end
-    -- Atalho "Cryo MTG Life Counter" na biblioteca do Kindle (scriptlet do Universal Hotfix), uma vez.
+    -- Atalho "SAMV MTG Life Counter" na biblioteca do Kindle (scriptlet do Universal Hotfix), uma vez.
     local Device = require("device")
     if Device:isKindle() then
         local ok, result = pcall(require("core.shortcut").install, Fs, plugin.path .. "/shortcut/contador-mtg.sh",

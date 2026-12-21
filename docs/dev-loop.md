@@ -44,6 +44,12 @@ xwd -root -display :5 -silent > tela.xwd   # ou tools/screenshot.py trocando -id
   - `LIFECOUNTER_LANG=en|pt` força o idioma sem gravar a escolha (sem ele vale o arquivo
     `~/.config/koreader/settings/lifecounter_lang`; sem o arquivo, inglês). Em inglês os jogadores
     são P1..P6 e os textos acima (J1, J2...) viram P1, P2...
+  - `LIFECOUNTER_THEME=<id>` força o tema sem gravar (`classico`, `fantastico`, `moderno`, `medieval`,
+    `magico`, `enriquecido`, `xilogravura`; sem ele vale `settings/lifecounter_theme`; sem o arquivo,
+    `fantastico`).
+  - `LIFECOUNTER_SCREEN=new_game|themes` abre a tela Nova partida ou a de temas por cima da inicial.
+  - `LIFECOUNTER_BENCH=<n>` (com `LIFECOUNTER_DEMO`) escreve no log, uma vez, o tempo médio de desenhar
+    cada painel (`BENCH <tema> P1 rows 0.37 ms`, média de n desenhos).
 - Os logs do emulador saem no terminal que o iniciou. Para recarregar o código depois de editar, feche e abra o emulador.
 
 ## Kindle

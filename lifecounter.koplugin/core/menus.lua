@@ -10,15 +10,22 @@ local function item(id, key, kind)
     return { id = id, text = I18n.t(key), kind = kind }
 end
 
--- new_version: versao mais nova vista no servidor (core/update_notice), ou nil.
-function M.start(has_saved, new_version)
+-- Linhas da tela inicial (core/start_layout da a posicao de cada uma pelo id).
+-- new_version: versao mais nova vista no servidor (core/update_notice), ou nil: vira o selo do
+-- Atualizar. theme_name: nome do tema atual, no botao do Tema. Continuar e o botao principal.
+function M.start(has_saved, new_version, theme_name)
     local items = {}
-    if has_saved then items[#items + 1] = item("continue", "menu_continue") end
+    if has_saved then
+        local c = item("continue", "menu_continue")
+        c.primary = true
+        items[#items + 1] = c
+    end
     items[#items + 1] = item("new", "menu_new")
     local upd = item("update", "menu_update")
-    if new_version then upd.text = I18n.t("menu_update_available", { version = new_version }) end
+    if new_version then upd.badge = I18n.t("update_badge", { version = new_version }) end
     items[#items + 1] = upd
-    -- Desenhado como duas bandeiras (ui/menu_screen); o texto fica para leitores de tela e testes.
+    items[#items + 1] = { id = "theme", text = I18n.t("menu_theme", { name = theme_name or "" }) }
+    -- Desenhado como duas bandeiras (pelo tema); o texto fica para leitores de tela e testes.
     items[#items + 1] = item("language", "menu_language", "language")
     items[#items + 1] = item("exit", "menu_exit")
     return items
@@ -32,28 +39,6 @@ function M.game()
         item("new", "menu_new"),
         item("exit", "menu_exit"),
     }
-end
-
--- Quantos jogadores: 2..6. Com 4, a tela seguinte pergunta o formato da mesa (M.formats).
-function M.players()
-    local items = {}
-    for n = 2, 6 do
-        items[#items + 1] = { count = n, text = I18n.t("players_n", { n = n }) }
-    end
-    return items
-end
-
--- Formato da mesa de 4: um item alto com as duas previas lado a lado (ui/menu_screen desenha) e Voltar.
-function M.formats()
-    return {
-        { id = "format", kind = "format", weight = 4, text = I18n.t("format_title") },
-        item("back", "back"),
-    }
-end
-
--- Previa tocada: a esquerda e duas fileiras, a direita um de cada lado.
-function M.format_at(r, x)
-    return x < r.x + math.floor(r.w / 2) and "rows" or "sides"
 end
 
 -- Botao de idioma: metade esquerda e o ingles, metade direita o portugues.

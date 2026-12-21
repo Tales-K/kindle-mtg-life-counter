@@ -85,16 +85,16 @@ end)
 H.test("i18n: t formats parameters in the current language", function()
     I18n.set("en")
     H.eq(I18n.t("field_commander", { player = "P1", source = "P4" }), "P1 · Commander damage from P4")
-    H.eq(I18n.t("players_n", { n = 3 }), "3 players")
+    H.eq(I18n.t("update_badge", { version = 28 }), "v28 available")
     I18n.set("pt")
     H.eq(I18n.t("field_commander", { player = "J1", source = "J4" }), "J1 · dano de comandante de J4")
-    H.eq(I18n.t("players_n", { n = 3 }), "3 jogadores")
+    H.eq(I18n.t("update_badge", { version = 28 }), "v28 disponível")
     I18n.set("en")
 end)
 
 H.test("i18n: a missing parameter or key never breaks the screen", function()
     I18n.set("en")
-    H.eq(I18n.t("players_n"), "{n} players")
+    H.eq(I18n.t("menu_theme"), "Theme: {name}")
     H.eq(I18n.t("no_such_key"), "no_such_key")
 end)
 
@@ -108,10 +108,28 @@ H.test("i18n: player names are P1..P6 in English and J1..J6 in Portuguese", func
     I18n.set("en")
 end)
 
-H.test("i18n: the app name is the same in both languages", function()
+H.test("i18n: the app name (SAMV) is the same in both languages, footer with the version", function()
     for _, lang in ipairs({ "en", "pt" }) do
         I18n.set(lang)
-        H.eq(I18n.t("start_title", { version = 16 }), "Cryo MTG Life Counter  (v16)")
+        H.eq(I18n.t("app_name"), "SAMV MTG Life Counter")
+        H.eq(I18n.t("footer", { version = 28 }), "SAMV MTG Life Counter · v28")
     end
     I18n.set("en")
+end)
+
+H.test("i18n: every theme has a name in both languages", function()
+    local Pref = require("core.theme_pref")
+    for _, lang in ipairs({ "en", "pt" }) do
+        I18n.set(lang)
+        for _, id in ipairs(Pref.IDS) do
+            H.eq(I18n.STRINGS[lang]["theme_" .. id] ~= nil, true)
+        end
+    end
+    I18n.set("pt")
+    H.eq({ I18n.t("theme_classico"), I18n.t("theme_fantastico"), I18n.t("menu_theme", { name = "Mágico" }) },
+        { "Clássico", "Fantástico", "Tema: Mágico" })
+    H.eq({ I18n.t("life_duel"), I18n.t("seating_only4"), I18n.t("start") }, { "Duelo", "só com 4 jogadores", "Começar" })
+    I18n.set("en")
+    H.eq({ I18n.t("theme_classico"), I18n.t("life_duel"), I18n.t("seating_only4"), I18n.t("start") },
+        { "Classic", "Duel", "4 players only", "Start" })
 end)
