@@ -3,6 +3,7 @@
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Font = require("ui/font")
+local Text = require("core.text")
 local TextWidget = require("ui/widget/textwidget")
 local Screen = Device.screen
 
@@ -209,6 +210,65 @@ end
 -- Cabe numa linha (largura max_w) no tamanho px?
 function Draw.fits(text, max_w, px, role)
     return Draw.text_width(text, px, role) <= max_w
+end
+
+-- MAIUSCULAS com acentos e letras UTF-8 uma a uma (core/text).
+Draw.upper = Text.upper
+Draw.chars = Text.chars
+
+-- Reduz px (x 0,92 por vez) ate fits(px) ou ate min_px.
+function Draw.shrink(px, min_px, fits)
+    while px > min_px and not fits(px) do px = math.floor(px * 0.92) end
+    return px
+end
+
+-- Texto com espaco extra entre as letras (a TextWidget nao tem letter-spacing): track pixels a
+-- mais entre uma letra e a seguinte. Largura e desenho letra a letra.
+function Draw.spaced_width(text, px, role, track)
+    local w, cs = 0, Text.chars(text)
+    for i, ch in ipairs(cs) do
+        w = w + Draw.text_width(ch, px, role) + (i < #cs and track or 0)
+    end
+    return w
+end
+
+-- align como Draw.text (no centro, a esquerda fica em x - floor(w / 2)); devolve a largura.
+function Draw.spaced(bb, x, cy, text, px, role, color, track, align)
+    local w = Draw.spaced_width(text, px, role, track)
+    local left = align == "left" and x or align == "right" and x - w or x - math.floor(w / 2)
+    for _, ch in ipairs(Text.chars(text)) do
+        left = left + Draw.text(bb, left, cy, ch, px, { font = role, color = color, align = "left" }) + track
+    end
+    return w
+end
+
+-- Centrado em cx sem arredondar, com espaco de px * ratio entre as letras; devolve a largura.
+function Draw.spaced_center(bb, cx, cy, text, px, role, color, ratio)
+    local w = Draw.spaced_width(text, px, role, px * ratio)
+    Draw.spaced(bb, cx - w / 2, cy, text, px, role, color, px * ratio, "left")
+    return w
+end
+
+-- Maior tamanho (ate px, nao abaixo de min_px, padrao 10) em que o texto espacado com
+-- floor(px * track_ratio) cabe em max_w.
+function Draw.fit_spaced(text, px, role, track_ratio, max_w, min_px)
+    return Draw.shrink(px, min_px or 10, function(p)
+        return Draw.spaced_width(text, p, role, math.floor(p * track_ratio)) <= max_w
+    end)
+end
+
+-- Texto girado (0/90/180/270, como Draw.orient) centrado em (cx, cy), sobre fundo bg (padrao
+-- branco) de altura px * h_ratio (padrao 1,3). opts como Draw.text.
+function Draw.rotated_text(bb, cx, cy, text, px, opts, rotation, bg, h_ratio)
+    local w = Draw.text_width(text, px, opts.font or role_of(opts.bold)) + 4
+    local h = math.floor(px * (h_ratio or 1.3))
+    local t = Blitbuffer.new(w, h, bb:getType())
+    t:fill(bg or Blitbuffer.COLOR_WHITE)
+    Draw.text(t, w / 2, h / 2, text, px, opts)
+    t = Draw.orient(t, rotation)
+    local tw, th = t:getWidth(), t:getHeight()
+    bb:blitFrom(t, math.floor(cx - tw / 2), math.floor(cy - th / 2), 0, 0, tw, th)
+    t:free()
 end
 
 -- Etiqueta "P3 comeca": pilula cheia na cor fg com o texto na cor bg. align como Draw.text.

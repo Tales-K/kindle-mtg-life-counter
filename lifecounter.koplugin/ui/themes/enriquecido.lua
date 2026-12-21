@@ -2,19 +2,19 @@
 -- NOTAS.md no checkout principal). Nas telas de menu, o vale em cinza; na partida, cada painel e um
 -- pedaco do vale (ceu e montanhas em cima, rio embaixo) que muda de estacao com a vida:
 -- primavera (> 75% da vida inicial), verao (> 45%), outono (> 25%), inverno; noite com a caveira.
--- Imagens em assets/enriquecido/ (geradas por um script fora do plugin a partir de tools/ do design):
+-- Imagens em assets/enriquecido/ (tools/theme_assets/enriquecido, a partir de tools/ do design):
 --   valley.png, header.png, river_foot.png   telas de menu (cinza)
 --   sky_<estacao>_<w>x<h>.png                ceu do painel em fileiras, por largura (1 bit)
 --   sky_<estacao>_x.png, mini_<estacao>.png  mesa em X: ponta dos triangulos e vinheta lateral (1 bit)
 --   waves(_w).png, lily(_n).png, mountain(_w).png   ondas, vitoria-regia, icone do MENU (1 bit)
 -- Na partida tudo e preto e branco chapado: sem hachura (o modo rapido do e-ink faz moire).
 local Blitbuffer = require("ffi/blitbuffer")
-local ffi = require("ffi")
 local Base = require("ui/themes/base")
 local Delta = require("core.delta")
 local Draw = require("ui/draw")
 local I18n = require("core.i18n")
 local Images = require("ui/images")
+local Pure = require("ui/pure")
 
 local BLACK, WHITE, GRAY, DARK_GRAY = Base.BLACK, Base.WHITE, Base.GRAY, Base.DARK_GRAY
 local LIGHT = Blitbuffer.Color8(0xBB)
@@ -38,28 +38,11 @@ local T = Base:extend{
 }
 
 ---------------------------------------------------------------------------------------------------
--- Preto e branco puros: o texto do KOReader sai com borda suavizada (cinza); na tela de jogo cada
--- buffer desenhado passa por aqui no fim. Byte a byte (8 bits, 8 bits + alfa, RGB24/32).
-local LUT = ffi.new("uint8_t[256]")
-for i = 0, 255 do LUT[i] = i < 128 and 0 or 255 end
-local BYTEWISE = {
-    [Blitbuffer.TYPE_BB8] = true, [Blitbuffer.TYPE_BB8A] = true,
-    [Blitbuffer.TYPE_BBRGB24] = true, [Blitbuffer.TYPE_BBRGB32] = true,
-}
-local function bw(bb)
-    if not BYTEWISE[bb:getType()] then return end
-    local p = ffi.cast("uint8_t*", bb.data)
-    for i = 0, tonumber(bb.stride) * bb.h - 1 do p[i] = LUT[p[i]] end
-end
-
+-- Preto e branco puros (ui/pure): o texto do KOReader sai com borda suavizada (cinza); na tela de
+-- jogo cada buffer desenhado passa por bw no fim; bw_region desenha numa copia do pedaco da tela.
+local bw = Pure.region
 local function bw_region(bb, x, y, w, h, fn)
-    x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
-    local t = Blitbuffer.new(w, h, bb:getType())
-    t:blitFrom(bb, 0, 0, x, y, w, h)
-    fn(t)
-    bw(t)
-    bb:blitFrom(t, x, y, 0, 0, w, h)
-    t:free()
+    Pure.on_copy(bb, { x = x, y = y, w = w, h = h }, 0, fn)
 end
 
 -- Estacao do painel pela vida em relacao a vida inicial.
@@ -433,23 +416,8 @@ function T:start_header(bb, r)
     self._sub_cy = r.y + r.h - math.floor(text_h * 0.22)
 end
 
-function T.spaced(bb, cx, cy, text, px, role, color, track)
-    local chars = {}
-    for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
-    local sp = px * track
-    local ws, total = {}, 0
-    for i, ch in ipairs(chars) do
-        ws[i] = Draw.text_width(ch, px, role)
-        total = total + ws[i]
-    end
-    total = total + sp * (#chars - 1)
-    local x = cx - total / 2
-    for i, ch in ipairs(chars) do
-        Draw.text(bb, x, cy, ch, px, { font = role, color = color, align = "left" })
-        x = x + ws[i] + sp
-    end
-    return total
-end
+-- Texto com espaco entre as letras (track em fracao do tamanho), centrado em cx.
+T.spaced = Draw.spaced_center
 
 -- "MTG Life Counter · vN" logo abaixo do lema (o "SAMV" ja esta na faixa do vale).
 function T:footer(bb, r, text)

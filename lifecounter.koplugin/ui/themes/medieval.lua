@@ -12,7 +12,8 @@ local Draw = require("ui/draw")
 local I18n = require("core.i18n")
 local Images = require("ui/images")
 local Layout = require("core.layout")
-local ffi = require("ffi")
+local Pure = require("ui/pure")
+local Text = require("core.text")
 
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 local PARCHMENT = Blitbuffer.Color8(0xEE)
@@ -39,54 +40,7 @@ local function rnd(v) return math.floor(v + 0.5) end
 ---------------------------------------------------------------------------------------------------
 -- Ajudantes
 
--- Limiar: tons < 128 viram preto, o resto branco (o texto sai com anti-aliasing; na tela de jogo
--- so pode haver preto e branco puros). Ponteiro direto (LuaJIT compila o laco); so em blitbuffer
--- recem-criado (sem rotacao), BB8 (Kindle) ou RGB32 (emulador); outros tipos pelo caminho lento.
-local LUT = ffi.new("uint8_t[256]")
-for i = 0, 255 do LUT[i] = i < 128 and 0 or 255 end
-local function bw(bb, x, y, w, h)
-    local bw_, bh_ = bb:getWidth(), bb:getHeight()
-    x, y = math.max(0, math.floor(x or 0)), math.max(0, math.floor(y or 0))
-    w = math.min(bw_ - x, math.floor(w or bw_))
-    h = math.min(bh_ - y, math.floor(h or bh_))
-    if w <= 0 or h <= 0 then return end
-    local t = bb:getType()
-    local bpp = (t == Blitbuffer.TYPE_BB8 and 1) or (t == Blitbuffer.TYPE_BBRGB32 and 4) or nil
-    if bpp and bb:getRotation() == 0 then
-        local p, stride = ffi.cast("uint8_t *", bb.data), tonumber(bb.stride)
-        local n = w * bpp - 1
-        for yy = y, y + h - 1 do
-            local row = p + yy * stride + x * bpp
-            for i = 0, n do row[i] = LUT[row[i]] end
-        end
-        return
-    end
-    for yy = y, y + h - 1 do
-        for xx = x, x + w - 1 do
-            local v = bb:getPixel(xx, yy):getColor8().a
-            bb:setPixel(xx, yy, v < 128 and BLACK or WHITE)
-        end
-    end
-end
-
--- Desenha numa copia do retangulo r de bb, passa o limiar e devolve (texto direto na tela).
-local function on_copy(bb, r, rotation, fn)
-    local t = Blitbuffer.new(r.w, r.h, bb:getType())
-    t:blitFrom(bb, 0, 0, r.x, r.y, r.w, r.h)
-    rotation = rotation or 0
-    t = Draw.orient(t, (360 - rotation) % 360)
-    fn(t, t:getWidth(), t:getHeight())
-    bw(t)
-    t = Draw.orient(t, rotation)
-    bb:blitFrom(t, r.x, r.y, 0, 0, r.w, r.h)
-    t:free()
-end
-
-local UP = { ["á"] = "Á", ["à"] = "À", ["â"] = "Â", ["ã"] = "Ã", ["é"] = "É", ["ê"] = "Ê", ["í"] = "Í",
-             ["ó"] = "Ó", ["ô"] = "Ô", ["õ"] = "Õ", ["ú"] = "Ú", ["ç"] = "Ç" }
-local function upper(s)
-    return (s:upper():gsub("\195[\128-\191]", function(c) return UP[c] or c end))
-end
+local bw, on_copy, upper = Pure.region, Pure.on_copy, Draw.upper
 
 -- Primeira letra (UTF-8) e o resto.
 local function split_first(s)
@@ -100,11 +54,7 @@ local function inset(r, d) return { x = r.x + d, y = r.y + d, w = r.w - 2 * d, h
 
 -- Versaletes: as maiusculas do texto no tamanho px e as minusculas como maiusculas menores,
 -- todas na mesma linha de base. Devolve a largura (draw = false so mede).
-local function is_upper(ch)
-    if ch:match("^%u$") then return true end
-    for _, u in pairs(UP) do if u == ch then return true end end
-    return false
-end
+local is_upper = Text.is_upper
 local function smallcaps(bb, x, cy, text, px, role, color, align, draw)
     local small = rnd(px * 0.74)
     local cap = Draw.cap(role)
@@ -128,33 +78,17 @@ local function smallcaps(bb, x, cy, text, px, role, color, align, draw)
 end
 
 local function fit(text, px, role, max_w)
-    while px > 8 and Draw.text_width(text, px, role) > max_w do px = math.floor(px * 0.92) end
-    return px
+    return Draw.shrink(px, 8, function(p) return Draw.text_width(text, p, role) <= max_w end)
 end
 
--- Imagem do tema com limiar (preto/branco puros); color = WHITE pinta a versao invertida (copia
--- feita uma vez por tamanho). Centrada em (cx, cy) dentro de w x h.
-local inverted = {}
+-- Imagem do tema com limiar (preto/branco puros); color = WHITE pinta a versao invertida. Centrada
+-- em (cx, cy) dentro de w x h.
 local function icon(self, bb, name, cx, cy, w, h, color, raw)
-    local path = self:asset(name)
-    local img = Images.get(path, math.max(1, rnd(w)), math.max(1, rnd(h)), { fit = "contain", threshold = not raw and 128 or nil })
+    local th = not raw and 128 or nil
+    local img = Images.get(self:asset(name), math.max(1, rnd(w)), math.max(1, rnd(h)),
+        { fit = "contain", threshold = th, invert = th and color == WHITE })
     if not img then return end
     local iw, ih = img:getWidth(), img:getHeight()
-    if color == WHITE then
-        local key = table.concat({ path, iw, ih }, "|")
-        local inv = inverted[key]
-        if not inv then
-            inv = img:copy()
-            for y = 0, ih - 1 do
-                for x = 0, iw - 1 do
-                    local c = inv:getPixel(x, y):getColor8A()
-                    inv:setPixel(x, y, Blitbuffer.Color8A(255 - c.a, c.alpha))
-                end
-            end
-            inverted[key] = inv
-        end
-        img = inv
-    end
     local x, y = math.floor(cx - iw / 2), math.floor(cy - ih / 2)
     local t = img:getType()
     if t == Blitbuffer.TYPE_BB8A or t == Blitbuffer.TYPE_BBRGB32 then

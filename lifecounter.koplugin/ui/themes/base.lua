@@ -89,8 +89,14 @@
 --     Draw.fit_px(text, max_w, max_h, role), Draw.centered(bb, r, text, px, role, color),
 --     Draw.cap(role), Draw.badge, Draw.rect, Draw.box, Draw.fill_round, Draw.border_round,
 --     Draw.trapezoid, Draw.ellipse, Draw.minus, Draw.plus, Draw.drop, Draw.skull, Draw.flag,
---     Draw.orient, Draw.raster (lento: so em telas de menu ou uma vez para cache), Draw.ko(size)
---   ui/images: Images.draw(bb, path, x, y, w, h, { fit = "contain", threshold = 128, rotation }),
+--     Draw.orient, Draw.raster (lento: so em telas de menu ou uma vez para cache), Draw.ko(size),
+--     Draw.upper (MAIUSCULAS com acento), Draw.chars, Draw.spaced / Draw.spaced_width /
+--     Draw.spaced_center / Draw.fit_spaced (letras espacadas), Draw.shrink, Draw.rotated_text
+--   ui/pure (preto e branco puros na tela de jogo): Pure.region(bb, x, y, w, h) limiariza o que
+--     ja foi pintado (inclusive na tela girada), Pure.on_copy(bb, r, rotation, fn) desenha numa
+--     copia que volta limiarizada (barra central, relogio, dado), Pure.text = Draw.text + limiar
+--     so na caixa do texto
+--   ui/images: Images.draw(bb, path, x, y, w, h, { fit = "contain", threshold = 128, invert, rotation }),
 --     Images.get, Images.size; self:asset(name) = assets/<id>/<name>, self:image(bb, name, ...).
 --     Logos da SAMV em assets/common/: samv_logo_full(_gray).png, samv_emblem(_gray).png.
 local Blitbuffer = require("ffi/blitbuffer")

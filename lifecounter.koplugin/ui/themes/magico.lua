@@ -1,7 +1,7 @@
 -- Tema Magico: implementa design/themes/04-magico (circulo de invocacao; mockups e NOTAS.md no
 -- checkout principal). Ceu noturno e selo arcano nas telas de menu; na partida, cada jogador tem um
 -- anel pontilhado com runas atras da vida, com o - e o + como nos do anel.
--- Imagens em assets/magico/ (geradas por um script fora do plugin a partir do gen.py do design):
+-- Imagens em assets/magico/ (tools/theme_assets/magico, a partir do gen.py do design):
 --   header.png, band.png, fade.png  ceu, selo e reticula das telas de menu (cinza)
 --   ring_<w>x<h>.png, ring_dead_*   anel do painel em fileiras, um por tamanho (1 bit)
 --   xring.png, xring_w.png          circulo da mesa em X (1 bit; o branco vai sobre quem saiu)
@@ -9,12 +9,12 @@
 --   star.png, star_w.png            estrela de quatro pontas
 -- A geometria do anel (ring_geo) e a mesma do gerador: mudar uma, mudar a outra.
 local Blitbuffer = require("ffi/blitbuffer")
-local ffi = require("ffi")
 local Base = require("ui/themes/base")
 local Delta = require("core.delta")
 local Draw = require("ui/draw")
 local I18n = require("core.i18n")
 local Images = require("ui/images")
+local Pure = require("ui/pure")
 local Sides = require("core.sides")
 
 local BLACK, WHITE, GRAY, DARK_GRAY = Base.BLACK, Base.WHITE, Base.GRAY, Base.DARK_GRAY
@@ -40,30 +40,11 @@ local T = Base:extend{
 }
 
 ---------------------------------------------------------------------------------------------------
--- Preto e branco puros: o texto do KOReader sai com borda suavizada (cinza); na tela de jogo cada
--- buffer desenhado passa por aqui no fim. Byte a byte (8 bits, 8 bits + alfa, RGB24/32).
-local LUT = ffi.new("uint8_t[256]")
-for i = 0, 255 do LUT[i] = i < 128 and 0 or 255 end
-local BYTEWISE = {
-    [Blitbuffer.TYPE_BB8] = true, [Blitbuffer.TYPE_BB8A] = true,
-    [Blitbuffer.TYPE_BBRGB24] = true, [Blitbuffer.TYPE_BBRGB32] = true,
-}
-local function bw(bb)
-    if not BYTEWISE[bb:getType()] then return end
-    local p = ffi.cast("uint8_t*", bb.data)
-    for i = 0, tonumber(bb.stride) * bb.h - 1 do p[i] = LUT[p[i]] end
-end
-T.bw = bw
-
--- Desenha fn(t) sobre uma copia do pedaco (x, y, w, h) de bb e devolve o pedaco em preto e branco.
+-- Preto e branco puros (ui/pure): o texto do KOReader sai com borda suavizada (cinza); na tela de
+-- jogo cada buffer desenhado passa por bw no fim; bw_region desenha numa copia do pedaco da tela.
+local bw = Pure.region
 local function bw_region(bb, x, y, w, h, fn)
-    x, y, w, h = math.floor(x), math.floor(y), math.floor(w), math.floor(h)
-    local t = Blitbuffer.new(w, h, bb:getType())
-    t:blitFrom(bb, 0, 0, x, y, w, h)
-    fn(t)
-    bw(t)
-    bb:blitFrom(t, x, y, 0, 0, w, h)
-    t:free()
+    Pure.on_copy(bb, { x = x, y = y, w = w, h = h }, 0, fn)
 end
 
 -- Estrela de quatro pontas de meia-altura s centrada em (cx, cy).
@@ -239,24 +220,8 @@ function T:center_bar(bb, c)
     end)
 end
 
--- Texto com espaco entre as letras (centrado em cx).
-function T.spaced(bb, cx, cy, text, px, role, color, track)
-    local chars = {}
-    for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
-    local sp = px * track
-    local total = 0
-    local ws = {}
-    for i, ch in ipairs(chars) do
-        ws[i] = Draw.text_width(ch, px, role)
-        total = total + ws[i]
-    end
-    total = total + sp * (#chars - 1)
-    local x = cx - total / 2
-    for i, ch in ipairs(chars) do
-        Draw.text(bb, x, cy, ch, px, { font = role, color = color, align = "left" })
-        x = x + ws[i] + sp
-    end
-end
+-- Texto com espaco entre as letras (track em fracao do tamanho), centrado em cx.
+T.spaced = Draw.spaced_center
 
 -- Tempo de partida: em Bookman, branco sobre o ceu (fileiras) ou preto sobre o branco (mesa em X);
 -- a cor sai do fundo do lugar.

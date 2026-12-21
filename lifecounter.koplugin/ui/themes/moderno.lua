@@ -10,7 +10,7 @@ local Draw = require("ui/draw")
 local I18n = require("core.i18n")
 local Images = require("ui/images")
 local Layout = require("core.layout")
-local ffi = require("ffi")
+local Pure = require("ui/pure")
 
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 local GRAY = Blitbuffer.Color8(0x99)
@@ -36,93 +36,27 @@ local function rnd(v) return math.floor(v + 0.5) end
 ---------------------------------------------------------------------------------------------------
 -- Ajudantes
 
--- Limiar: tons < 128 viram preto, o resto branco (o texto sai com anti-aliasing; na tela de jogo
--- so pode haver preto e branco puros). Ponteiro direto (LuaJIT compila o laco); so em blitbuffer
--- recem-criado (sem rotacao), BB8 (Kindle) ou RGB32 (emulador); outros tipos pelo caminho lento.
-local LUT = ffi.new("uint8_t[256]")
-for i = 0, 255 do LUT[i] = i < 128 and 0 or 255 end
-local function bw(bb, x, y, w, h)
-    local bw_, bh_ = bb:getWidth(), bb:getHeight()
-    x, y = math.max(0, math.floor(x or 0)), math.max(0, math.floor(y or 0))
-    w = math.min(bw_ - x, math.floor(w or bw_))
-    h = math.min(bh_ - y, math.floor(h or bh_))
-    if w <= 0 or h <= 0 then return end
-    local t = bb:getType()
-    local bpp = (t == Blitbuffer.TYPE_BB8 and 1) or (t == Blitbuffer.TYPE_BBRGB32 and 4) or nil
-    if bpp and bb:getRotation() == 0 then
-        local p, stride = ffi.cast("uint8_t *", bb.data), tonumber(bb.stride)
-        local n = w * bpp - 1
-        for yy = y, y + h - 1 do
-            local row = p + yy * stride + x * bpp
-            for i = 0, n do row[i] = LUT[row[i]] end
-        end
-        return
-    end
-    for yy = y, y + h - 1 do
-        for xx = x, x + w - 1 do
-            local v = bb:getPixel(xx, yy):getColor8().a
-            bb:setPixel(xx, yy, v < 128 and BLACK or WHITE)
-        end
-    end
-end
-T.bw = bw
+local bw, on_copy, upper = Pure.region, Pure.on_copy, Draw.upper
 
--- Desenha em uma copia do retangulo r de bb (sem rotacao), passa o limiar e devolve. Para pintar
--- texto direto na tela (barra central, relogio, dado), que pode estar girada.
-local function on_copy(bb, r, rotation, fn)
-    local t = Blitbuffer.new(r.w, r.h, bb:getType())
-    t:blitFrom(bb, 0, 0, r.x, r.y, r.w, r.h)
-    rotation = rotation or 0
-    t = Draw.orient(t, (360 - rotation) % 360)
-    fn(t, t:getWidth(), t:getHeight())
-    bw(t)
-    t = Draw.orient(t, rotation)
-    bb:blitFrom(t, r.x, r.y, 0, 0, r.w, r.h)
-    t:free()
-end
-
--- MAIUSCULAS com os acentos do portugues (string.upper so mexe no ASCII).
-local UP = { ["á"] = "Á", ["à"] = "À", ["â"] = "Â", ["ã"] = "Ã", ["é"] = "É", ["ê"] = "Ê", ["í"] = "Í",
-             ["ó"] = "Ó", ["ô"] = "Ô", ["õ"] = "Õ", ["ú"] = "Ú", ["ç"] = "Ç" }
-local function upper(s)
-    return (s:upper():gsub("\195[\128-\191]", function(c) return UP[c] or c end))
-end
-T.upper = upper
-
-local function chars(s)
-    local out = {}
-    for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do out[#out + 1] = ch end
-    return out
-end
-
--- Largura do texto com espacamento extra entre letras (em fracao do tamanho).
+-- Espaco entre letras em fracao do tamanho (sp; 0 ou nil = texto normal), largura arredondada.
 local function spaced_width(text, px, role, sp)
     if not sp or sp == 0 then return Draw.text_width(text, px, role) end
-    local w, cs = 0, chars(text)
-    for i, ch in ipairs(cs) do
-        w = w + Draw.text_width(ch, px, role)
-        if i < #cs then w = w + px * sp end
-    end
-    return math.floor(w + 0.5)
+    return rnd(Draw.spaced_width(text, px, role, px * sp))
 end
 
--- Texto com espacamento entre letras (a TextWidget nao tem letter-spacing): letra a letra.
 local function spaced(bb, x, cy, text, px, role, color, sp, align)
     if not sp or sp == 0 then
         return Draw.text(bb, x, cy, text, px, { font = role, color = color, align = align })
     end
     local w = spaced_width(text, px, role, sp)
     local left = align == "left" and x or align == "right" and x - w or x - w / 2
-    for _, ch in ipairs(chars(text)) do
-        left = left + Draw.text(bb, left, cy, ch, px, { font = role, color = color, align = "left" }) + px * sp
-    end
+    Draw.spaced(bb, left, cy, text, px, role, color, px * sp, "left")
     return w
 end
 
 -- Maior tamanho (ate px) em que o texto espacado cabe em max_w.
 local function fit_spaced(text, px, role, sp, max_w)
-    while px > 8 and spaced_width(text, px, role, sp) > max_w do px = math.floor(px * 0.92) end
-    return px
+    return Draw.shrink(px, 8, function(p) return spaced_width(text, p, role, sp) <= max_w end)
 end
 
 local function fill(bb, r, color) Draw.rect(bb, r.x, r.y, r.w, r.h, color) end
@@ -575,15 +509,7 @@ end
 
 -- Texto girado (rotation como Draw.orient) sobre um fundo conhecido.
 local function text_rot(bb, cx, cy, text, px, role, fg, bg, rotation)
-    local w = Draw.text_width(text, px, role) + 4
-    local h = math.floor(px * 1.1)
-    local t = Blitbuffer.new(w, h, bb:getType())
-    t:fill(bg)
-    Draw.text(t, w / 2, h / 2, text, px, { font = role, color = fg })
-    t = Draw.orient(t, rotation)
-    local tw, th = t:getWidth(), t:getHeight()
-    bb:blitFrom(t, math.floor(cx - tw / 2), math.floor(cy - th / 2), 0, 0, tw, th)
-    t:free()
+    Draw.rotated_text(bb, cx, cy, text, px, { font = role, color = fg }, rotation, bg, 1.1)
 end
 
 -- Previa da mesa de 4 (fileiras ou X), em fg sobre bg.

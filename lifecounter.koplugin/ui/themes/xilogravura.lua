@@ -1,27 +1,24 @@
 -- Tema Xilogravura (folheto de cordel): implementa design/themes/06-xilogravura (mockups e NOTAS.md
 -- no checkout principal). Moldura de fio duplo, frisos de dente de serra, bandeirola com rabo em V,
 -- botoes de carimbo (o marcado preto com tracejado branco), letra de tipo de madeira.
--- Imagens em assets/xilogravura/ (geradas dos SVG/mockups do design): header.png (texto da
--- sociedade, emblema, "SAMV" entalhado, "MTG LIFE COUNTER") e header_small.png (emblema sem os
--- raios do sol, para telas em que ele ficaria abaixo de ~300 px), t_*.png (titulos entalhados),
--- flag_*.png (bandeiras chapadas), caveira.png, gota(_branca).png e sol.png (tabuleiro, sempre
--- limiarizadas).
+-- Imagens em assets/xilogravura/ (geradas dos SVG/mockups do design por
+-- tools/theme_assets/xilogravura): header.png (texto da sociedade, emblema, "SAMV" entalhado,
+-- "MTG LIFE COUNTER") e header_small.png (emblema sem os raios do sol, para telas em que ele
+-- ficaria abaixo de ~300 px), t_*.png (titulos entalhados), flag_*.png (bandeiras chapadas),
+-- caveira.png, gota(_branca).png e sol.png (tabuleiro, sempre limiarizadas).
 -- Tela de jogo: so preto e branco puros. O texto do KOReader sai com antisserrilhado (cinza), entao
--- cada gancho do tabuleiro termina limiarizando o que pintou (pure).
+-- cada gancho do tabuleiro termina limiarizando o que pintou (ui/pure).
 local Blitbuffer = require("ffi/blitbuffer")
 local Delta = require("core.delta")
 local Draw = require("ui/draw")
 local I18n = require("core.i18n")
 local Layout = require("core.layout")
-local bit = require("bit")
-local ffi = require("ffi")
+local Pure = require("ui/pure")
 local Base = require("ui/themes/base")
 
 local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 local GRAY = Blitbuffer.Color8(0x99)
 local floor, max, min = math.floor, math.max, math.min
-local bit_and, bor, arshift = bit.band, bit.bor, bit.arshift
-local OPAQUE_BLACK = bit.tobit(0xFF000000)
 
 local function rnd(v) return floor(v + 0.5) end
 
@@ -41,72 +38,9 @@ local T = Base:extend{
 ---------------------------------------------------------------------------------------------------
 -- Ajudantes
 
--- Limiariza (x, y, w, h) de bb: cinza < 128 vira preto, o resto branco. Direto na memoria (FFI) e
--- sem desvio no laco: no painel inteiro custa menos que desenhar o texto.
-local function pure(bb, x, y, w, h)
-    local bw, bh = bb:getWidth(), bb:getHeight()
-    x, y = max(0, floor(x)), max(0, floor(y))
-    w, h = min(bw - x, floor(w)), min(bh - y, floor(h))
-    if w <= 0 or h <= 0 then return end
-    local px, py, pw, ph = bb:getPhysicalRect(x, y, w, h)
-    local t = bb:getType()
-    local stride = tonumber(bb.stride)
-    local data = ffi.cast("uint8_t *", bb.data)
-    if t == Blitbuffer.TYPE_BB8 then
-        for row = py, py + ph - 1 do
-            local p = data + row * stride + px
-            for i = 0, pw - 1 do
-                p[i] = bit_and(arshift(127 - p[i], 31), 255) -- < 128 -> 0, senao 255
-            end
-        end
-    elseif t == Blitbuffer.TYPE_BBRGB32 then
-        -- So tons de cinza aqui (r = g = b): olha um canal e grava o pixel inteiro de uma vez.
-        for row = py, py + ph - 1 do
-            local p = ffi.cast("int32_t *", data + row * stride + px * 4)
-            for i = 0, pw - 1 do
-                p[i] = bor(arshift(127 - bit_and(p[i], 255), 31), OPAQUE_BLACK)
-            end
-        end
-    else
-        for yy = y, y + h - 1 do
-            for xx = x, x + w - 1 do
-                local c = bb:getPixel(xx, yy):getColor8()
-                bb:setPixel(xx, yy, c.a < 128 and BLACK or WHITE)
-            end
-        end
-    end
-end
-
--- Maiusculas com acentos do portugues (string.upper nao mexe nos bytes UTF-8).
-local UP = { ["á"] = "Á", ["à"] = "À", ["â"] = "Â", ["ã"] = "Ã", ["é"] = "É", ["ê"] = "Ê", ["í"] = "Í",
-             ["ó"] = "Ó", ["ô"] = "Ô", ["õ"] = "Õ", ["ú"] = "Ú", ["ü"] = "Ü", ["ç"] = "Ç" }
-local function upper(s)
-    return (s:gsub("\195[\128-\191]", function(c) return UP[c] or c end):upper())
-end
-
-local function chars(s)
-    local t = {}
-    for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do t[#t + 1] = ch end
-    return t
-end
-
--- Texto espacado (rotulos de tipo de madeira): largura e desenho letra a letra.
-local function spaced_width(text, px, role, track)
-    local w, cs = 0, chars(text)
-    for i, ch in ipairs(cs) do
-        w = w + Draw.text_width(ch, px, role) + (i < #cs and track or 0)
-    end
-    return w
-end
-
-local function spaced(bb, x, cy, text, px, role, color, track, align)
-    local w = spaced_width(text, px, role, track)
-    local left = align == "left" and x or align == "right" and x - w or x - floor(w / 2)
-    for _, ch in ipairs(chars(text)) do
-        left = left + Draw.text(bb, left, cy, ch, px, { font = role, color = color, align = "left" }) + track
-    end
-    return w
-end
+local pure, ptext = Pure.region, Pure.text
+local upper, spaced, spaced_width = Draw.upper, Draw.spaced, Draw.spaced_width
+local rot_text = Draw.rotated_text
 
 -- Moldura reta de espessura t.
 local function frame(bb, x, y, w, h, t, color)
@@ -166,16 +100,6 @@ local function serra(bb, x0, x1, y, tooth, line, color)
     end
 end
 
--- Texto do tabuleiro ja em preto e branco puros: desenha e limiariza so a caixa dele. Nos paineis
--- o resto (retangulos, losangos, imagens limiarizadas) ja sai puro.
-local function ptext(bb, x, cy, s, px, opts)
-    opts = opts or {}
-    local w = Draw.text(bb, x, cy, s, px, opts)
-    local left = opts.align == "left" and x or opts.align == "right" and x - w or x - floor(w / 2)
-    pure(bb, left - 2, cy - px * 0.95, w + 4, px * 1.65)
-    return w
-end
-
 -- Bandeirola: retangulo cheio com rabo em V na ponta direita (ou esquerda, flip). Devolve a largura.
 local function flag_tag(bb, x, cy, text, px, fg, bg, flip)
     local tw = Draw.text_width(text, px, "bold")
@@ -206,19 +130,6 @@ local function bar_plus(bb, cx, cy, s, color)
     local t = max(8, floor(s * 0.2))
     Draw.rect(bb, cx - s / 2, cy - t / 2, s, t, color)
     Draw.rect(bb, cx - t / 2, cy - s / 2, t, s, color)
-end
-
--- Texto girado (0/90/180/270) centrado em (cx, cy), sobre fundo bg.
-local function rot_text(bb, cx, cy, text, px, opts, rotation, bg)
-    local w = Draw.text_width(text, px, opts.font or Draw.role_of(opts.bold)) + 4
-    local h = floor(px * 1.3)
-    local t = Blitbuffer.new(w, h, bb:getType())
-    t:fill(bg or WHITE)
-    Draw.text(t, w / 2, h / 2, text, px, opts)
-    t = Draw.orient(t, rotation)
-    local tw, th = t:getWidth(), t:getHeight()
-    bb:blitFrom(t, floor(cx - tw / 2), floor(cy - th / 2), 0, 0, tw, th)
-    t:free()
 end
 
 ---------------------------------------------------------------------------------------------------

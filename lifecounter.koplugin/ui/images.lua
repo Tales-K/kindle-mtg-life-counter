@@ -13,6 +13,7 @@
 --                     com w ou h nil, o outro lado segue a proporcao)
 --   threshold = 0..255  tons abaixo viram preto, o resto branco (transparencia: abaixo de 50%
 --                     some, o resto fica opaco), para a regra do preto e branco puros na partida
+--   invert = true     (com threshold) troca preto e branco: o mesmo desenho em branco, sem PNG a mais
 --   rotation = 0/90/180/270  gira (no mesmo sentido de Draw.orient)
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
@@ -70,25 +71,6 @@ local function has_alpha(bb)
     return t == Blitbuffer.TYPE_BB8A or t == Blitbuffer.TYPE_BBRGB32
 end
 
--- Preto e branco puros: cinza < t vira preto; com transparencia, alfa < 128 some.
-local function threshold(bb, t)
-    local w, h = bb:getWidth(), bb:getHeight()
-    local alpha = has_alpha(bb)
-    local out = Blitbuffer.new(w, h, alpha and Blitbuffer.TYPE_BB8A or Blitbuffer.TYPE_BB8)
-    for y = 0, h - 1 do
-        for x = 0, w - 1 do
-            local c = bb:getPixel(x, y):getColor8A()
-            local v = c.a < t and 0 or 255
-            if alpha then
-                out:setPixel(x, y, Blitbuffer.Color8A(v, c.alpha < 128 and 0 or 255))
-            else
-                out:setPixel(x, y, Blitbuffer.Color8(v))
-            end
-        end
-    end
-    return out
-end
-
 local function load(path, w, h, opts)
     local data = read(path)
     if not data then return nil end
@@ -99,7 +81,7 @@ local function load(path, w, h, opts)
         bb = RenderImage:scaleBlitBuffer(bb, w, h)
     end
     if opts.threshold then
-        local t = threshold(bb, opts.threshold)
+        local t = require("ui/pure").image(bb, opts.threshold, opts.invert)
         bb:free()
         bb = t
     end
@@ -120,7 +102,8 @@ function Images.get(path, w, h, opts)
     opts = opts or {}
     local tw, th = target(path, w, h, opts.fit)
     if not tw then return nil end
-    local key = table.concat({ path, tw, th, opts.threshold or "-", opts.rotation or 0 }, "|")
+    local key = table.concat({ path, tw, th, opts.threshold or "-", opts.threshold and opts.invert and "i" or "-",
+        opts.rotation or 0 }, "|")
     local bb = cache[key]
     if bb == nil then
         bb = load(path, tw, th, opts) or false
