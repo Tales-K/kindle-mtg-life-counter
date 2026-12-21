@@ -39,7 +39,7 @@ Marque cada item depois de testar no aparelho.
 
 ## Continuidade
 - [ ] "Sair" / "Exit" (tela inicial ou menu da partida) sai do KOReader e volta à tela inicial do Kindle; o atalho
-  "SAMV MTG Life Counter" da biblioteca (a capa continua a antiga, "CRYO" com floco de neve; um atalho já instalado com o nome antigo é trocado sozinho ao abrir o app) abre de novo e "Continuar partida" mostra os mesmos números.
+  "SAMV MTG Life Counter" da biblioteca (com a capa nova, o logo da SAMV; um atalho já instalado com o nome antigo é trocado sozinho ao abrir o app) abre de novo e "Continuar partida" mostra os mesmos números.
 - [ ] "Voltar ao menu principal" (menu da partida) mostra a tela inicial; "Continuar partida" volta à mesma partida.
 - [ ] Deixar o Kindle dormir e acordar no meio da partida: números mantidos.
 - [ ] Menu (barra central): sem "Reiniciar partida"; "Nova partida" vai direto para a tela Nova partida (sem confirmação).
