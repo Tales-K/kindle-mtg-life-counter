@@ -17,6 +17,7 @@ local Panel = require("ui/panel")
 local SidePanel = require("ui/side_panel")
 local Sides = require("core.sides")
 local Draw = require("ui/draw")
+local Theme = require("ui/theme")
 local I18n = require("core.i18n")
 local Guard = require("core.input_guard")
 local Tuning = require("core.tuning")
@@ -248,60 +249,21 @@ end
 function Board:_paint_dice(bb)
     local d = self.dice
     if not d then return end
-    local r = self:_dice_rect()
-    local k = r.w / 240
-    local fg, bg = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
-    if d.final then fg, bg = bg, fg end
-    Draw.fill_round(bb, r, Blitbuffer.COLOR_BLACK, math.floor(30 * k))
-    local inner = { x = r.x + math.floor(8 * k), y = r.y + math.floor(8 * k), w = r.w - math.floor(16 * k), h = r.h - math.floor(16 * k) }
-    Draw.fill_round(bb, inner, bg, math.floor(24 * k))
-    Draw.text(bb, r.x + r.w / 2, r.y + r.h / 2, I18n.player(d.value), 110 * k, { bold = true, color = fg })
+    Theme.current():dice(bb, self:_dice_rect(), I18n.player(d.value), d.final)
 end
 
--- Onde fica o tempo de partida, discreto e pequeno, uma vez virado para cada lado da mesa:
--- duas fileiras: na barra do MENU, a esquerda do botao (para quem senta embaixo) e a direita (girado,
--- para quem senta em cima); um de cada lado: logo abaixo (P1) e logo acima (P3, girado) do botao redondo.
+-- Onde fica o tempo de partida (o tema decide; uma vez por tela de jogo).
 function Board:_clock_spots()
-    if self.spots then return self.spots end
-    local spots
-    if self.sides then
-        local m = self.layout.menu
-        local k = m.r / 64
-        local w, h, gap = math.floor(120 * k), math.floor(40 * k), math.floor(28 * k)
-        local x = math.floor(m.cx - w / 2)
-        spots = {
-            { x = x, y = math.floor(m.cy + m.r + gap - h / 2), w = w, h = h, rotation = 0, px = 24 * k },
-            { x = x, y = math.floor(m.cy - m.r - gap - h / 2), w = w, h = h, rotation = 180, px = 24 * k },
-        }
-    else
-        local c = self.layout.center
-        local k = c.h / 86
-        local lw = math.max(2, math.floor(4 * k + 0.5))
-        local bw = math.floor(220 * k)
-        local side = (c.w - bw) / 2 -- largura de cada lado do botao
-        local w, h = math.floor(160 * k), c.h - 2 * lw - 4
-        local y = c.y + lw + 2
-        spots = {
-            { x = math.floor(c.x + side / 2 - w / 2), y = y, w = w, h = h, rotation = 0, px = 26 * k },
-            { x = math.floor(c.x + c.w - side / 2 - w / 2), y = y, w = w, h = h, rotation = 180, px = 26 * k },
-        }
+    if not self.spots then
+        self.spots = Theme.current():clock_spots(self.sides and "sides" or "rows", self.layout)
     end
-    self.spots = spots
-    return spots
+    return self.spots
 end
 
 function Board:_paint_clock(bb)
     local text = Elapsed.text(os.time() - self.game.started_at)
-    for _, sp in ipairs(self:_clock_spots()) do
-        -- So o texto, sobre o que ja esta desenhado (as diagonais e os paineis continuam).
-        local t = Blitbuffer.new(sp.w, sp.h, bb:getType())
-        t:blitFrom(bb, 0, 0, sp.x, sp.y, sp.w, sp.h)
-        t = Draw.orient(t, (360 - sp.rotation) % 360)
-        Draw.text(t, t:getWidth() / 2, t:getHeight() / 2, text, sp.px)
-        t = Draw.orient(t, sp.rotation)
-        bb:blitFrom(t, sp.x, sp.y, 0, 0, sp.w, sp.h)
-        t:free()
-    end
+    local theme = Theme.current()
+    for _, sp in ipairs(self:_clock_spots()) do theme:clock(bb, sp, text) end
 end
 
 function Board:_schedule_expiry(now)
@@ -333,12 +295,32 @@ function Board:_paint_sides(bb, now)
             changed = true
         end
     end
-    if changed then SidePanel.decorate(self.composite, l) end
+    if changed then SidePanel.decorate(self.composite, l, self.game) end
     bb:blitFrom(self.composite, 0, 0, 0, 0, l.w, l.h)
+end
+
+-- Gancho so de desenvolvimento: LIFECOUNTER_BENCH=N mede no log quanto leva desenhar cada painel
+-- (media de N vezes, os.clock), uma vez, no primeiro desenho.
+function Board:_bench()
+    local n = tonumber(os.getenv("LIFECOUNTER_BENCH") or "")
+    if not n or self.benched then return end
+    self.benched = true
+    for _, p in ipairs(self.layout.panels) do
+        local t0 = os.clock()
+        for _ = 1, n do
+            local b
+            if self.sides then b = SidePanel.render_oriented(self.game, p, nil, false)
+            else b = Panel.render_oriented(self.game, p.index, p.w, p.h, p.rotation, nil, false) end
+            b:free()
+        end
+        io.stderr:write(string.format("BENCH %s P%d %s %.2f ms\n", Theme.id(), p.index, self.sides and "sides" or "rows",
+            (os.clock() - t0) * 1000 / n))
+    end
 end
 
 function Board:paintTo(bb, x, y)
     local now = socket.gettime()
+    self:_bench()
     Debug.paints = Debug.paints + 1
     if self.sides then
         self:_paint_sides(bb, now)
@@ -351,7 +333,8 @@ function Board:paintTo(bb, x, y)
         end
         return
     end
-    bb:paintRect(0, 0, self.dimen.w, self.dimen.h, Blitbuffer.COLOR_WHITE)
+    local theme = Theme.current()
+    theme:board_background(bb, self.layout)
     for _, p in ipairs(self.layout.panels) do
         local key = self:_key(p.index, now)
         local entry = self.cache[p.index]
@@ -362,16 +345,7 @@ function Board:paintTo(bb, x, y)
         end
         bb:blitFrom(entry.bb, p.x, p.y, 0, 0, p.w, p.h)
     end
-    local c = self.layout.center
-    -- Barra central do mockup A2: duas linhas e o botao MENU (o toque vale na barra toda).
-    local k = c.h / 86
-    local lw = math.max(2, math.floor(4 * k + 0.5))
-    bb:paintRect(c.x, c.y, c.w, lw, Blitbuffer.COLOR_BLACK)
-    bb:paintRect(c.x, c.y + c.h - lw - 1, c.w, lw, Blitbuffer.COLOR_BLACK)
-    local bw, pad = math.floor(220 * k), math.floor(10 * k)
-    local button = { x = c.x + math.floor((c.w - bw) / 2), y = c.y + pad, w = bw, h = c.h - 2 * pad }
-    Draw.border_round(bb, button, lw, Blitbuffer.COLOR_BLACK, math.floor(14 * k))
-    Draw.text(bb, c.x + c.w / 2, c.y + c.h / 2, I18n.t("menu_button"), 36 * k, { bold = true })
+    theme:center_bar(bb, self.layout.center, { game = self.game, layout = self.layout })
     self:_paint_clock(bb)
     self:_paint_dice(bb)
     Debug.paint(bb, self.dimen.w, self.dimen.h)

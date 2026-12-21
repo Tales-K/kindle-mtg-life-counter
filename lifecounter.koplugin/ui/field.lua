@@ -15,13 +15,12 @@ local Layout = require("core.layout")
 local Sides = require("core.sides")
 local View = require("core.field_view")
 local Draw = require("ui/draw")
-local I18n = require("core.i18n")
+local Theme = require("ui/theme")
 local Guard = require("core.input_guard")
 local Tuning = require("core.tuning")
 local socket = require("socket")
 local Screen = Device.screen
 
-local BLACK, WHITE = Blitbuffer.COLOR_BLACK, Blitbuffer.COLOR_WHITE
 
 local function repeater(fire)
     return HoldRepeat.new{
@@ -115,65 +114,38 @@ function Field:onHoldRelease()
     return true
 end
 
--- Miniatura da mesa no cabecalho: o quadrado do oponente em preto, o do dono marcado "you"/"você".
-function Field:_mini(bb)
-    local l, k = self.layout, self.layout.k
+-- Contexto do gancho field do tema (ver ui/themes/base): textos prontos e, no dano de comandante,
+-- os quadradinhos da miniatura no quadro da tela (o do oponente "source", o do dono "owner").
+function Field:_context()
+    local l = self.layout
     local m = l.mini
-    if self.field.kind == "poison" then
-        Draw.drop(bb, m.x + m.w / 2, m.y + m.h / 2, m.h * 0.8, BLACK)
-        return
-    end
-    local inset, radius = math.floor(4 * k + 0.5), math.floor(10 * k + 0.5)
-    local cells = self.game.seating == "sides" and Sides.minimap(self.owner, m.w, m.h)
-        or Layout.minimap(self.game.player_count, l.rotation, m.w, m.h)
-    for _, c in ipairs(cells) do
-        local r = { x = m.x + c.x + inset, y = m.y + c.y, w = c.w - 2 * inset, h = c.h }
-        local cx, cy = r.x + r.w / 2, r.y + r.h / 2
-        local size = math.min(30 * k, r.h * 0.45, r.w * 0.28)
-        if c.index == self.field.source then
-            Draw.fill_round(bb, r, BLACK, radius)
-            Draw.text(bb, cx, cy, I18n.player(c.index), size * 1.2, { bold = true, color = WHITE })
-        elseif c.index == self.owner then
-            Draw.border_round(bb, r, math.max(3, math.floor(6 * k + 0.5)), BLACK, radius)
-            Draw.text(bb, cx, cy, I18n.t("you"), size, { bold = true })
-        else
-            Draw.border_round(bb, r, math.max(1, math.floor(2 * k + 0.5)), BLACK, radius)
-            Draw.text(bb, cx, cy, I18n.player(c.index), size)
+    local poison = self.field.kind == "poison"
+    local cells
+    if not poison then
+        cells = {}
+        local raw = self.game.seating == "sides" and Sides.minimap(self.owner, m.w, m.h)
+            or Layout.minimap(self.game.player_count, l.rotation, m.w, m.h)
+        for _, c in ipairs(raw) do
+            local role = c.index == self.field.source and "source" or c.index == self.owner and "owner" or "other"
+            cells[#cells + 1] = { index = c.index, x = m.x + c.x, y = m.y + c.y, w = c.w, h = c.h, role = role }
         end
     end
+    local out = self.game:status(self.owner) ~= nil
+    local note = View.reminder(self.field)
+    if out then note = note .. " · " .. View.out_note(self.owner) end
+    return {
+        l = l, k = l.k, game = self.game, owner = self.owner, field = self.field,
+        value = tostring(View.value(self.game, self.owner, self.field)),
+        title = View.title(self.owner, self.field), hint = View.hint(self.field),
+        note = note, note_bold = out, delta = self.drawn_delta, poison = poison, cells = cells,
+    }
 end
 
 -- Tela "em pe" (virada para o dono).
 function Field:_render_upright()
-    local l, k = self.layout, self.layout.k
+    local l = self.layout
     local bb = Blitbuffer.new(l.w, l.h, Screen.bb:getType())
-    bb:fill(WHITE)
-    local t = l.title
-    Draw.text(bb, l.w / 2, t.cy, View.title(self.owner, self.field), t.size, { bold = true })
-    Draw.text(bb, l.w / 2, t.sub_cy, View.hint(self.field), t.sub_size)
-    self:_mini(bb)
-
-    local f = l.field
-    local lw = math.max(3, math.floor(7 * k + 0.5))
-    Draw.border_round(bb, f, lw, BLACK, math.floor(26 * k))
-    local cy = f.y + f.h / 2 - 30 * k
-    local gdx, gs = 90 * k, 80 * k
-    Draw.minus(bb, f.x + gdx, cy, gs)
-    Draw.plus(bb, f.x + f.w - gdx, cy, gs)
-    local v = tostring(View.value(self.game, self.owner, self.field))
-    local px = Draw.fit_px(#v > 1 and v or "00", f.w - 2 * (gdx + gs), f.h * 0.6, true)
-    Draw.text(bb, l.w / 2, cy, v, px, { bold = true })
-    if self.drawn_delta then
-        local size = math.floor(56 * k + 0.5)
-        Draw.text(bb, l.w / 2, Delta.place(cy, px, size, f.y + math.floor(50 * k), Draw.CAP), self.drawn_delta, size, { bold = true })
-    end
-    local note = View.reminder(self.field)
-    if self.game:status(self.owner) then note = note .. " · " .. View.out_note(self.owner) end
-    Draw.text(bb, l.w / 2, f.y + f.h - 80 * k, note, 44 * k, { bold = self.game:status(self.owner) ~= nil })
-
-    local b = l.button
-    Draw.fill_round(bb, b, BLACK, math.floor(26 * k))
-    Draw.text(bb, b.x + b.w / 2, b.y + b.h / 2, I18n.t("field_ok"), 56 * k, { bold = true, color = WHITE })
+    Theme.current():field(bb, self:_context())
     return bb
 end
 
