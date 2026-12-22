@@ -42,10 +42,12 @@ function Pure.region(bb, x, y, w, h)
     local px, py, pw, ph = bb:getPhysicalRect(x, y, w, h)
     local stride = tonumber(bb.stride)
     local data = ffi.cast("uint8_t *", bb.data)
-    for row = py, py + ph - 1 do
-        local p = data + row * stride + px * bpp
-        if bpp == 4 then Bw.rgb32(p, pw) else Bw.bytes(p, pw * bpp) end
-    end
+    Bw.with_jit(function()
+        for row = py, py + ph - 1 do
+            local p = data + row * stride + px * bpp
+            if bpp == 4 then Bw.rgb32(p, pw) else Bw.bytes(p, pw * bpp) end
+        end
+    end)
 end
 
 function Pure.on_copy(bb, r, rotation, fn)
@@ -82,9 +84,11 @@ function Pure.image(src, t, invert)
     if bpp and src:getRotation() == 0 and src:getInverse() == 0 then
         local s, d = ffi.cast("uint8_t *", src.data), ffi.cast("uint8_t *", out.data)
         local ss, ds = tonumber(src.stride), tonumber(out.stride)
-        for row = 0, h - 1 do
-            Bw.convert(s + row * ss, bpp, d + row * ds, w, t, invert)
-        end
+        Bw.with_jit(function()
+            for row = 0, h - 1 do
+                Bw.convert(s + row * ss, bpp, d + row * ds, w, t, invert)
+            end
+        end)
         return out
     end
     for y = 0, h - 1 do

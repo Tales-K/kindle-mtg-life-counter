@@ -50,6 +50,8 @@ xwd -root -display :5 -silent > tela.xwd   # ou tools/screenshot.py trocando -id
   - `LIFECOUNTER_SCREEN=new_game|themes` abre a tela Nova partida ou a de temas por cima da inicial.
   - `LIFECOUNTER_BENCH=<n>` (com `LIFECOUNTER_DEMO`) escreve no log, uma vez, o tempo médio de desenhar
     cada painel (`BENCH <tema> P1 rows 0.37 ms`, média de n desenhos).
+    Com `LIFECOUNTER_BENCH_NOJIT=1` mede com o JIT desligado, como o app roda no Kindle (o vigia de
+    travamentos desliga o JIT); sem isso o emulador esconde laços que no aparelho custam ~1 s.
 - Os logs do emulador saem no terminal que o iniciou. Para recarregar o código depois de editar, feche e abra o emulador.
 
 ## Kindle

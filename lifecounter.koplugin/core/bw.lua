@@ -10,6 +10,17 @@ local OPAQUE_BLACK = bit.tobit(0xFF000000)
 
 local Bw = {}
 
+-- No Kindle o vigia de travamentos (ui/blackbox) deixa o JIT desligado com o app na tela, e estes
+-- lacos interpretados custam ~1 s por painel (medido no aparelho: 989 ms contra 6 ms). with_jit
+-- liga o JIT so enquanto fn roda e desliga de novo, mesmo se fn der erro.
+function Bw.with_jit(fn, ...)
+    if jit.status() then return fn(...) end
+    jit.on()
+    local ok, err = pcall(fn, ...)
+    jit.off()
+    if not ok then error(err, 0) end
+end
+
 -- n bytes a partir de p (uint8_t*): < 128 vira 0, o resto 255. Serve para cinza (BB8), cinza +
 -- alfa (BB8A: o alfa tambem vira 0 ou 255) e RGB24.
 function Bw.bytes(p, n)

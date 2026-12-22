@@ -52,3 +52,18 @@ H.test("text: chars splits UTF-8 letters", function()
     H.eq(Text.is_upper("Ç"), true)
     H.eq(Text.is_upper("ç"), false)
 end)
+
+H.test("bw: with_jit turns the JIT on only while fn runs (the Kindle watchdog keeps it off)", function()
+    local was = jit.status()
+    jit.off()
+    local inside
+    Bw.with_jit(function() inside = jit.status() end)
+    local after = jit.status()
+    local ok = pcall(Bw.with_jit, function() error("boom") end)
+    local after_error = jit.status()
+    if was then jit.on() end
+    H.eq(inside, true)
+    H.eq(after, false)
+    H.eq(ok, false)
+    H.eq(after_error, false)
+end)

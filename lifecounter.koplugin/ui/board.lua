@@ -305,6 +305,8 @@ function Board:_bench()
     local n = tonumber(os.getenv("LIFECOUNTER_BENCH") or "")
     if not n or self.benched then return end
     self.benched = true
+    -- LIFECOUNTER_BENCH_NOJIT=1: mede com o JIT desligado, como o app roda no Kindle (ui/blackbox).
+    if os.getenv("LIFECOUNTER_BENCH_NOJIT") then jit.off(); jit.flush() end
     for _, p in ipairs(self.layout.panels) do
         local t0 = os.clock()
         for _ = 1, n do
