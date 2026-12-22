@@ -102,4 +102,9 @@ function MenuScreen:onCloseWidget()
     UIManager:unschedule(self._long)
 end
 
+-- No Kindle o vigia de travamentos (ui/blackbox) deixa o JIT desligado, e os lacos de desenho
+-- interpretados deixam cada toque lento: a pintura roda com o JIT ligado (core/bw).
+local paint = MenuScreen.paintTo
+function MenuScreen:paintTo(...) return require("core.bw").with_jit(paint, self, ...) end
+
 return MenuScreen

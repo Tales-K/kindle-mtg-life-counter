@@ -192,4 +192,9 @@ function Field:onCloseWidget()
     if self.bb then self.bb:free(); self.bb = nil end
 end
 
+-- No Kindle o vigia de travamentos (ui/blackbox) deixa o JIT desligado, e os lacos de desenho
+-- interpretados deixam cada toque lento: a pintura roda com o JIT ligado (core/bw).
+local paint = Field.paintTo
+function Field:paintTo(...) return require("core.bw").with_jit(paint, self, ...) end
+
 return Field

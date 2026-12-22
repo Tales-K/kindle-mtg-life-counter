@@ -59,4 +59,9 @@ function FullScreen:onOutOfScreenSaver() Debug.broadcast("OutOfScreenSaver") end
 function FullScreen:onCharging() Debug.broadcast("Charging") end
 function FullScreen:onNotCharging() Debug.broadcast("NotCharging") end
 
+-- No Kindle o vigia de travamentos (ui/blackbox) deixa o JIT desligado, e os lacos de desenho
+-- interpretados deixam cada toque lento: a pintura roda com o JIT ligado (core/bw).
+local paint = FullScreen.paintTo
+function FullScreen:paintTo(...) return require("core.bw").with_jit(paint, self, ...) end
+
 return FullScreen

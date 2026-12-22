@@ -318,6 +318,18 @@ function Board:_bench()
         io.stderr:write(string.format("BENCH %s P%d %s %.2f ms\n", Theme.id(), p.index, self.sides and "sides" or "rows",
             (os.clock() - t0) * 1000 / n))
     end
+    -- Um toque inteiro: o painel 1 muda e a tela toda e redesenhada (o que o KOReader faz no toque).
+    local scratch = Blitbuffer.new(self.dimen.w, self.dimen.h, Screen.bb:getType())
+    local t0 = os.clock()
+    for _ = 1, n do
+        local e = self.cache[1]
+        if e and e.bb then e.bb:free() end
+        self.cache[1] = nil
+        self:paintTo(scratch, 0, 0)
+    end
+    io.stderr:write(string.format("BENCH %s tap %s %.2f ms\n", Theme.id(), self.sides and "sides" or "rows",
+        (os.clock() - t0) * 1000 / n))
+    scratch:free()
 end
 
 function Board:paintTo(bb, x, y)
@@ -378,5 +390,10 @@ function Board:onCloseWidget()
     self.cache = {}
     if self.composite then self.composite:free(); self.composite = nil end
 end
+
+-- No Kindle o vigia de travamentos (ui/blackbox) deixa o JIT desligado, e os lacos de desenho
+-- interpretados deixam cada toque lento: a pintura roda com o JIT ligado (core/bw).
+local paint = Board.paintTo
+function Board:paintTo(...) return require("core.bw").with_jit(paint, self, ...) end
 
 return Board
