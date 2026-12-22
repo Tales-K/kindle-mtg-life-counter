@@ -332,9 +332,13 @@ function T.clock_spots(_, kind, l)
         local k = m.r / 64
         local w, h, gap = rnd(150 * k), rnd(44 * k), rnd(34 * k)
         local x = floor(m.cx - w / 2)
+        -- A caixa branca do tempo nao pode cobrir as diagonais do X: a borda de dentro fica onde o
+        -- triangulo ja e mais largo que a caixa (meia largura do triangulo = profundidade * w/h da tela).
+        local slope = l.w / l.h
+        local e = max(m.r + gap - h / 2, (w / 2 + rnd(14 * k)) / slope)
         return {
-            { x = x, y = floor(m.cy + m.r + gap - h / 2), w = w, h = h, rotation = 0, px = 28 * k },
-            { x = x, y = floor(m.cy - m.r - gap - h / 2), w = w, h = h, rotation = 180, px = 28 * k },
+            { x = x, y = floor(m.cy + e), w = w, h = h, rotation = 0, px = 28 * k },
+            { x = x, y = floor(m.cy - e - h), w = w, h = h, rotation = 180, px = 28 * k },
         }
     end
     local c = l.center
