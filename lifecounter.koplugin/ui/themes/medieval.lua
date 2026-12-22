@@ -220,7 +220,10 @@ function T:panel(bb, ctx)
     local gs = rnd(g.glyph.size * 1.15)
     icon(self, bb, "minus.png", g.glyph.dx, g.gy, gs, gs, fg)
     icon(self, bb, "plus.png", pw - g.glyph.dx, g.gy, gs, gs, fg)
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_rows_area(ctx, g.glyph.dx, gs), ctx, fg,
+            function(cx, cy, s) icon(self, bb, "skull.png", cx, cy, s, s, fg) end)
+    elseif ctx.out then
         local s = math.min(g.skull * 1.05, g.life_w)
         icon(self, bb, "skull.png", pw / 2, g.gy, s, s, fg)
     else
@@ -251,7 +254,10 @@ function T:side_panel(bb, ctx)
     icon(self, bb, "plus.png", g.plus.cx, g.plus.cy, gs, gs, fg)
     local n = g.number
     local number_px = g.skull / Draw.cap("number")
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_sides_area(ctx, gs), ctx, fg, function(cx, cy, s) icon(self, bb, "skull.png", cx, cy, s, s, fg) end,
+            { ratio = 0.4 })
+    elseif ctx.out then
         local sz = math.min(n.h * 1.1, n.w * 0.8)
         icon(self, bb, "skull.png", uw / 2, g.gy, sz, sz, fg)
     else

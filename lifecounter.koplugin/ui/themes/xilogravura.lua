@@ -197,7 +197,12 @@ function T:panel(bb, ctx)
     bar_minus(bb, gdx, g.gy, g.glyph.size, fg)
     bar_plus(bb, pw - gdx, g.gy, g.glyph.size, fg)
     local number_px = g.skull / Draw.CAP
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_rows_area(ctx, gdx, g.glyph.size), ctx, fg, function(cx, cy, s)
+            local sw = rnd(s * 400 / 440)
+            self:image(bb, "caveira.png", floor(cx - sw / 2), floor(cy - s / 2), sw, s, { threshold = 128 })
+        end)
+    elseif ctx.out then
         local sh = g.skull
         local sw = rnd(sh * 400 / 440)
         self:image(bb, "caveira.png", floor(pw / 2 - sw / 2), floor(g.gy - sh / 2), sw, sh, { threshold = 128 })
@@ -236,7 +241,12 @@ function T:side_panel(bb, ctx)
     bar_plus(bb, g.plus.cx, g.plus.cy, g.glyph, fg)
     local n = g.number
     local number_px = g.skull / Draw.CAP
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_sides_area(ctx, g.glyph), ctx, fg, function(cx, cy, s)
+            local sw = rnd(s * 400 / 440)
+            self:image(bb, "caveira.png", floor(cx - sw / 2), floor(cy - s / 2), sw, s, { threshold = 128 })
+        end, { ratio = 0.4 })
+    elseif ctx.out then
         local sh = g.skull
         local sw = rnd(sh * 400 / 440)
         self:image(bb, "caveira.png", floor(uw / 2 - sw / 2), floor(g.gy - sh / 2), sw, sh, { threshold = 128 })

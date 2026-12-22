@@ -179,7 +179,10 @@ function T:panel(bb, ctx)
     Draw.plus(bb, pw - g.glyph.dx, gy, g.glyph.size, fg)
     local avail = yr - y1 - rnd(36 * k)
     local px = math.floor(avail / Draw.cap("number"))
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_rows_area(ctx, g.glyph.dx, g.glyph.size, y1 + rnd(14 * k), yr - rnd(14 * k)), ctx, fg,
+            function(cx, cy, s) Draw.skull(bb, cx, cy, s, fg, bg) end, { ratio = 0.36 })
+    elseif ctx.out then
         Draw.skull(bb, pw / 2, gy, math.min(g.skull, avail), fg, bg)
     else
         local txt = tostring(ctx.life)
@@ -322,7 +325,10 @@ function T:side_panel(bb, ctx)
     Draw.minus(bb, g.minus.cx, g.minus.cy, g.glyph, fg)
     Draw.plus(bb, g.plus.cx, g.plus.cy, g.glyph, fg)
     local number_px = g.skull / Draw.CAP
-    if night then
+    if night and ctx.quip then
+        Base.quip_panel(bb, Base.quip_sides_area(ctx, g.glyph), ctx, fg, function(cx, cy, s) Draw.skull(bb, cx, cy, s, fg, bg) end,
+            { ratio = 0.4 })
+    elseif night then
         Draw.skull(bb, uw / 2, g.gy, g.skull, fg, bg)
     else
         local txt = tostring(ctx.life)

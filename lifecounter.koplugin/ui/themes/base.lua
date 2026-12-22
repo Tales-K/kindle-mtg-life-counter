@@ -171,6 +171,38 @@ function Base.quip_text(bb, box, text, opts)
     return fit.px, #fit.lines
 end
 
+-- Tela de derrota com a frase: caveira menor no alto da area e a frase embaixo. area = { x, y,
+-- w, h }: o espaco da vida entre o - e o + (sem eles). skull(cx, cy, size) desenha a caveira do
+-- tema. opts: max_px, min_px, font, ratio (fracao da altura para a caveira, 0,46).
+function Base.quip_panel(bb, area, ctx, fg, skull, opts)
+    opts = opts or {}
+    local k = ctx.g.k
+    local sk = math.floor(area.h * (opts.ratio or 0.46))
+    if opts.skull_max then sk = math.min(sk, opts.skull_max) end
+    skull(area.x + area.w / 2, area.y + sk / 2, sk)
+    local gap = math.floor(10 * k + 0.5)
+    local max_px = opts.max_px or math.floor(ctx.g.label.size * (ctx.seat and 1.1 or 0.95) + 0.5)
+    return Base.quip_text(bb, { x = area.x, y = area.y + sk + gap, w = area.w, h = area.h - sk - gap }, ctx.quip,
+        { color = fg, font = opts.font, max_px = max_px, min_px = opts.min_px or math.max(14, math.floor(18 * k + 0.5)) })
+end
+
+-- Area da frase na mesa em fileiras: da altura top a bot, entre o - (centro em glyph_dx) e o +.
+function Base.quip_rows_area(ctx, glyph_dx, glyph_size, top, bot)
+    local g = ctx.g
+    local side = math.floor(glyph_dx + glyph_size / 2 + 18 * g.k + 0.5)
+    top, bot = top or g.top_y, bot or g.bot_y
+    return { x = side, y = top, w = ctx.w - 2 * side, h = bot - top }
+end
+
+-- Area da frase no triangulo: a caixa do numero, entre o - e o + (centros em minus_cx/plus_cx).
+function Base.quip_sides_area(ctx, glyph_size, minus_cx, plus_cx)
+    local g = ctx.g
+    local n = g.number
+    local pad = math.floor(glyph_size / 2 + 14 * g.k + 0.5)
+    local left, right = (minus_cx or g.minus.cx) + pad, (plus_cx or g.plus.cx) - pad
+    return { x = left, y = n.y, w = right - left, h = n.h }
+end
+
 function Base.player_label(_, bb, ctx, x, cy, size, fg, bg, align)
     if ctx.starter then
         Draw.badge(bb, x, cy, I18n.t("starts_badge", { player = ctx.label }), math.floor(size * 1.25), fg, bg, align)
@@ -223,7 +255,10 @@ function Base:panel(bb, ctx)
     Draw.minus(bb, g.glyph.dx, g.gy, g.glyph.size, fg)
     Draw.plus(bb, pw - g.glyph.dx, g.gy, g.glyph.size, fg)
     local number_px = g.skull / Draw.CAP
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_rows_area(ctx, g.glyph.dx, g.glyph.size), ctx, fg,
+            function(cx, cy, s) Draw.skull(bb, cx, cy, s, fg, bg) end)
+    elseif ctx.out then
         Draw.skull(bb, pw / 2, g.gy, g.skull, fg, bg)
     else
         local txt = tostring(ctx.life)
@@ -276,7 +311,10 @@ function Base:side_panel(bb, ctx)
     Draw.plus(bb, g.plus.cx, g.plus.cy, g.glyph, fg)
     local n = g.number
     local number_px = g.skull / Draw.CAP
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_sides_area(ctx, g.glyph), ctx, fg, function(cx, cy, s) Draw.skull(bb, cx, cy, s, fg, bg) end,
+            { ratio = 0.4 })
+    elseif ctx.out then
         Draw.skull(bb, uw / 2, g.gy, g.skull, fg, bg)
     else
         local txt = tostring(ctx.life)

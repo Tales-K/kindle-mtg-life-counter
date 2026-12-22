@@ -186,7 +186,14 @@ function T:panel(bb, ctx)
     node(bb, rg.nodes.minus.cx, rg.nodes.minus.cy, rg.nr, false, fg, bg, lw)
     node(bb, rg.nodes.plus.cx, rg.nodes.plus.cy, rg.nr, true, fg, bg, lw)
     local px = number_px("00", rg.A, rg.B)
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        -- Dentro do anel: retangulo que cabe na elipse livre (A x B), longe dos nos.
+        local hw = math.floor(rg.A * (rg.ang > 0 and 0.66 or 0.78))
+        local top = rg.cy - math.floor(rg.B * 0.8)
+        local bot = rg.cy + math.floor(rg.B * (rg.ang > 0 and 0.52 or 0.62))
+        Base.quip_panel(bb, { x = rg.cx - hw, y = top, w = 2 * hw, h = bot - top }, ctx, fg,
+            function(cx, cy, s) Draw.skull(bb, cx, cy, s, fg, bg) end, { ratio = 0.3 })
+    elseif ctx.out then
         local s = math.min(2 * rg.B, 2 * rg.A * 0.95)
         Draw.skull(bb, rg.cx, rg.cy, s, fg, bg)
     else
@@ -272,7 +279,10 @@ function T:side_panel(bb, ctx)
     node(bb, g.plus.cx, g.plus.cy, nr, true, fg, bg, lw)
     local n = g.number
     local number_px_ = g.skull / Draw.CAP
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_sides_area(ctx, 2 * nr), ctx, fg, function(cx, cy, s) Draw.skull(bb, cx, cy, s, fg, bg) end,
+            { ratio = 0.4 })
+    elseif ctx.out then
         Draw.skull(bb, uw / 2, g.gy, g.skull, fg, bg)
     else
         local txt = tostring(ctx.life)

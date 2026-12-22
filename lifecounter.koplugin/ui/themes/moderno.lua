@@ -197,7 +197,10 @@ function T:panel(bb, ctx)
 
     minus(bb, g.glyph.dx, g.gy, g.glyph.size, fg)
     plus(bb, pw - g.glyph.dx, g.gy, g.glyph.size, fg)
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_rows_area(ctx, g.glyph.dx, g.glyph.size), ctx, fg,
+            function(cx, cy, s) Draw.skull(bb, cx, cy, s, fg, bg) end)
+    elseif ctx.out then
         out_mark(bb, pw / 2, g.top_y - rnd(10 * k), g.bot_y - rnd(10 * k), g.life_w * 0.62, k, fg, bg)
     else
         local txt = tostring(ctx.life)
@@ -230,7 +233,10 @@ function T:side_panel(bb, ctx)
     plus(bb, g.plus.cx, g.plus.cy, g.glyph, fg)
     local n = g.number
     local number_px = g.skull / 0.72
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        Base.quip_panel(bb, Base.quip_sides_area(ctx, g.glyph), ctx, fg, function(cx, cy, s) Draw.skull(bb, cx, cy, s, fg, bg) end,
+            { ratio = 0.4 })
+    elseif ctx.out then
         out_mark(bb, uw / 2, n.y, n.y + n.h, n.w * 0.7, k, fg, bg)
     else
         local txt = tostring(ctx.life)
