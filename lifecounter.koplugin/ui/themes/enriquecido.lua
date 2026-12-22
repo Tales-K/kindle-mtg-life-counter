@@ -10,7 +10,6 @@
 -- Na partida tudo e preto e branco chapado: sem hachura (o modo rapido do e-ink faz moire).
 local Blitbuffer = require("ffi/blitbuffer")
 local Base = require("ui/themes/base")
-local Delta = require("core.delta")
 local Draw = require("ui/draw")
 local I18n = require("core.i18n")
 local Images = require("ui/images")
@@ -69,14 +68,20 @@ function T:plate(bb, ctx, x, cy, size, fg, bg, center)
     if ctx.starter then
         return Draw.badge(bb, x, cy, I18n.t("starts_badge", { player = ctx.label }), math.floor(size * 1.1), fg, bg, center and "center" or "left")
     end
-    local tw = Draw.text_width(ctx.label, size, "bold")
+    return T.tag(bb, ctx.label, x, cy, size, fg, bg, center)
+end
+
+-- Plaquinha arredondada com texto (etiqueta do jogador, ou o "-3" ao lado dela). Devolve a largura.
+function T.tag(bb, text, x, cy, size, fg, bg, center)
+    local tw = Draw.text_width(text, size, "bold")
     local padx, h = math.floor(size * 0.45), math.floor(size * 1.45)
     local w = tw + 2 * padx
     local r = { x = math.floor(center and x - w / 2 or x), y = math.floor(cy - h / 2), w = w, h = h }
     Draw.fill_round(bb, r, fg, math.floor(h * 0.25))
     local lw = math.max(3, rnd(size * 0.1))
     Draw.fill_round(bb, { x = r.x + lw, y = r.y + lw, w = r.w - 2 * lw, h = r.h - 2 * lw }, bg, math.floor(h * 0.25) - lw)
-    Draw.text(bb, r.x + r.w / 2, cy, ctx.label, size, { bold = true, color = fg })
+    Draw.text(bb, r.x + r.w / 2, cy, text, size, { bold = true, color = fg })
+    return w
 end
 
 -- Vitoria-regia com a gota e o numero do veneno.
@@ -182,10 +187,12 @@ function T:panel(bb, ctx)
         Draw.text(bb, pw / 2, gy, txt, px, { font = "number", color = fg })
     end
     if ctx.delta then
-        local size = math.floor(g.label.size * 1.1 + 0.5)
-        local cap = Draw.cap("number")
-        Draw.text(bb, pw / 2, Delta.place(gy, px, size, y1 + rnd(size * cap / 2 + 10 * k), cap), ctx.delta, size,
-            { font = "number", color = fg })
+        -- O numero ocupa a altura toda entre a paisagem e a faixa: o "-3" vai numa plaquinha a
+        -- direita da etiqueta, em vez de em cima do numero.
+        local size = g.label.size
+        local lx = x0 + rnd(10 * k)
+        local label_w = Draw.text_width(ctx.label, size, "bold") + 2 * math.floor(size * 0.45)
+        T.tag(bb, ctx.delta, lx + label_w + rnd(size * 0.35), x0 + rnd(36 * k), size, fg, bg, false)
     end
     bw(bb)
 end
@@ -284,7 +291,20 @@ function T:side_panel(bb, ctx)
     if lateral then
         -- nome na ponta esquerda da faixa e uma vinheta da estacao na direita
         local left = i.cx - lily_w / 2 - s.x
-        self:plate(bb, ctx, s.x + math.floor(left / 2), s.y + s.h / 2, rnd(40 * k), fg, bg, true)
+        local size = rnd(40 * k)
+        if ctx.delta then
+            -- O "-3" vai numa plaquinha a direita da etiqueta (perto do numero ele ficaria por baixo
+            -- do algarismo); as duas juntas ficam centradas no espaco antes da vitoria-regia.
+            local pad = 2 * math.floor(size * 0.45)
+            local gap = rnd(size * 0.35)
+            local lw = Draw.text_width(ctx.label, size, "bold") + pad
+            local total = lw + gap + Draw.text_width(ctx.delta, size, "bold") + pad
+            local x0 = s.x + math.max(0, math.floor((left - total) / 2))
+            self:plate(bb, ctx, x0, s.y + s.h / 2, size, fg, bg, false)
+            T.tag(bb, ctx.delta, x0 + lw + gap, s.y + s.h / 2, size, fg, bg, false)
+        else
+            self:plate(bb, ctx, s.x + math.floor(left / 2), s.y + s.h / 2, size, fg, bg, true)
+        end
         local mx = g.minimap.x + g.minimap.w + rnd(12 * k)
         local mw = s.x + s.w - rnd(14 * k) - mx
         local mh = s.h - rnd(24 * k)
@@ -309,11 +329,12 @@ function T:side_panel(bb, ctx)
         number_px = Draw.fit_px(#txt > 1 and txt or "00", n.w, n.h, "number")
         Draw.text(bb, uw / 2, g.gy, txt, number_px, { font = "number", color = fg })
     end
-    if ctx.delta then
-        local size = g.delta_size
-        local cap = Draw.cap("number")
-        local min_cy = n.y + math.floor(size * cap / 2 + 4 * k)
-        Draw.text(bb, uw / 2, Delta.place(g.gy, number_px, size, min_cy, cap), ctx.delta, size, { font = "number", color = fg })
+    if ctx.delta and not lateral then
+        -- Em cima e embaixo a paisagem fica entre a etiqueta e o numero, sem espaco para o "-3":
+        -- ele vai numa plaquinha igual, a direita da etiqueta (nos lados, ver acima).
+        local size = g.label.size
+        local label_w = Draw.text_width(ctx.label, size, "bold") + 2 * math.floor(size * 0.45)
+        T.tag(bb, ctx.delta, uw / 2 + label_w / 2 + rnd(size * 0.35), g.label.cy, size, fg, bg, false)
     end
     bw(bb)
 end
