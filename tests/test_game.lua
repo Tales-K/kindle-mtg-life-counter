@@ -209,3 +209,15 @@ H.test("game start time: an old save without it starts counting when loaded", fu
     t.started_at = "x"
     H.eq(Game.from_table(t, 7000).started_at, 7000)
 end)
+
+H.test("game: the loser's line survives save and load; a bad entry is dropped", function()
+    local Game = require("core.game")
+    local g = Game.new(4, 40, nil, 0)
+    g.quips[2] = 9
+    local t = g:to_table()
+    t.quips[3] = "x"
+    local back = Game.from_table(t, 0)
+    H.eq(back.quips[2], 9)
+    H.eq(back.quips[3], nil)
+    H.eq(Game.from_table({ player_count = 2, starting_life = 20, players = { { life = 1, poison = 0, cmd = {} }, { life = 1, poison = 0, cmd = {} } } }, 0).quips[1], nil)
+end)

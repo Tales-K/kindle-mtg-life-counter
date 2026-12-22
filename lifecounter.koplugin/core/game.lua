@@ -26,7 +26,7 @@ function Game.new(player_count, starting_life, seating, now)
     end
     if bad_seating(seating, player_count) then error("seating 'sides' needs 4 players", 2) end
     local self = setmetatable({ player_count = player_count, starting_life = starting_life, seating = seating,
-                                started_at = now or os.time(), players = {} }, Game)
+                                started_at = now or os.time(), players = {}, quips = {} }, Game)
     for i = 1, player_count do
         self.players[i] = { life = starting_life, poison = 0, cmd = {} }
     end
@@ -65,7 +65,8 @@ end
 
 function Game:to_table()
     local t = { player_count = self.player_count, starting_life = self.starting_life, seating = self.seating,
-                started_at = self.started_at, players = {} }
+                started_at = self.started_at, players = {}, quips = {} }
+    for i, idx in pairs(self.quips) do t.quips[i] = idx end
     for i = 1, self.player_count do
         local p = self.players[i]
         local cmd = {}
@@ -84,7 +85,14 @@ function Game.from_table(t, now)
     if type(t.players) ~= "table" then return nil, "no players" end
     if bad_seating(t.seating, n) then return nil, "bad seating" end
     local started = type(t.started_at) == "number" and t.started_at or (now or os.time())
-    local self = setmetatable({ player_count = n, starting_life = sl, seating = t.seating, started_at = started, players = {} }, Game)
+    local self = setmetatable({ player_count = n, starting_life = sl, seating = t.seating, started_at = started,
+                                players = {}, quips = {} }, Game)
+    -- Frase de quem perdeu (core/quips), por jogador; entrada estranha e so ignorada.
+    if type(t.quips) == "table" then
+        for i, idx in pairs(t.quips) do
+            if is_int(i) and i >= 1 and i <= n and is_int(idx) and idx >= 1 then self.quips[i] = idx end
+        end
+    end
     for i = 1, n do
         local p = t.players[i]
         if type(p) ~= "table" then return nil, "missing player " .. i end

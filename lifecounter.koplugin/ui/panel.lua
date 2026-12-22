@@ -10,8 +10,9 @@ local Screen = Device.screen
 local Panel = {}
 
 -- Contexto do gancho panel: painel "em pe" pw x ph; rotation (0/180) so gira a miniatura;
--- delta: texto da variacao recente ("-6") ou nil; starter: etiqueta "P3 comeca".
-function Panel.context(game, index, pw, ph, rotation, delta, starter)
+-- delta: texto da variacao recente ("-6") ou nil; starter: etiqueta "P3 comeca"; quip: frase de
+-- quem perdeu (core/quips) ou nil.
+function Panel.context(game, index, pw, ph, rotation, delta, starter, quip)
     local player = game.players[index]
     local status = game:status(index)
     local g = Layout.panel(pw, ph, game.player_count)
@@ -25,20 +26,20 @@ function Panel.context(game, index, pw, ph, rotation, delta, starter)
         game = game, index = index, player = player, n = game.player_count,
         life = player.life, poison = player.poison, starting_life = game.starting_life,
         status = status, out = status ~= nil, label = I18n.player(index),
-        delta = delta, starter = starter and true or false, rotation = rotation or 0,
+        delta = delta, starter = starter and true or false, rotation = rotation or 0, quip = quip,
         w = pw, h = ph, g = g, cells = cells,
     }
 end
 
-function Panel.render(game, index, pw, ph, rotation, delta, starter)
+function Panel.render(game, index, pw, ph, rotation, delta, starter, quip)
     local bb = Blitbuffer.new(pw, ph, Screen.bb:getType())
-    Theme.current():panel(bb, Panel.context(game, index, pw, ph, rotation, delta, starter))
+    Theme.current():panel(bb, Panel.context(game, index, pw, ph, rotation, delta, starter, quip))
     return bb
 end
 
 -- Painel ja virado para quem esta sentado (rotation 0 ou 180). O chamador libera o buffer.
-function Panel.render_oriented(game, index, pw, ph, rotation, delta, starter)
-    local bb = Panel.render(game, index, pw, ph, rotation, delta, starter)
+function Panel.render_oriented(game, index, pw, ph, rotation, delta, starter, quip)
+    local bb = Panel.render(game, index, pw, ph, rotation, delta, starter, quip)
     if rotation == 180 then
         local rotated = bb:rotatedCopy(180)
         bb:free()

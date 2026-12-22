@@ -13,7 +13,7 @@ local SidePanel = {}
 
 -- Contexto do gancho side_panel: triangulo "em pe" uw x uh (ponta no meio de cima).
 -- p: painel de Sides.compute (index, seat, rotation, uw, uh).
-function SidePanel.context(game, p, delta, starter)
+function SidePanel.context(game, p, delta, starter, quip)
     local index, uw, uh = p.index, p.uw, p.uh
     local player = game.players[index]
     local status = game:status(index)
@@ -28,20 +28,20 @@ function SidePanel.context(game, p, delta, starter)
         game = game, index = index, player = player, n = game.player_count,
         life = player.life, poison = player.poison, starting_life = game.starting_life,
         status = status, out = status ~= nil, label = I18n.player(index),
-        delta = delta, starter = starter and true or false, rotation = p.rotation or 0, seat = p.seat,
+        delta = delta, starter = starter and true or false, rotation = p.rotation or 0, seat = p.seat, quip = quip,
         w = uw, h = uh, g = g, cells = cells,
     }
 end
 
-function SidePanel.render(game, p, delta, starter)
+function SidePanel.render(game, p, delta, starter, quip)
     local bb = Blitbuffer.new(p.uw, p.uh, Screen.bb:getType())
-    Theme.current():side_panel(bb, SidePanel.context(game, p, delta, starter))
+    Theme.current():side_panel(bb, SidePanel.context(game, p, delta, starter, quip))
     return bb
 end
 
 -- Ja girado para a borda do jogador (p de Sides.compute). O chamador libera o buffer.
-function SidePanel.render_oriented(game, p, delta, starter)
-    return Draw.orient(SidePanel.render(game, p, delta, starter), p.rotation)
+function SidePanel.render_oriented(game, p, delta, starter, quip)
+    return Draw.orient(SidePanel.render(game, p, delta, starter, quip), p.rotation)
 end
 
 -- Diagonais da mesa e o botao de menu redondo no centro, por cima dos triangulos.

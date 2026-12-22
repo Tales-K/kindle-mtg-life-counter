@@ -102,6 +102,20 @@ local function demo_game(n, seating)
     set(4, function(p) p.life = 6; p.poison = 4 end)
     set(5, function(p) p.life = 100 end)
     set(6, function(p) p.life = -3 end)
+    -- LIFECOUNTER_DEMO_QUIP=N: J4 tambem perde por vida, e quem perdeu por vida ja tem a frase N
+    -- (as seguintes para os outros); aparece 5 s depois de abrir a mesa.
+    local quip = tonumber(os.getenv("LIFECOUNTER_DEMO_QUIP") or "")
+    if quip then
+        -- LIFECOUNTER_DEMO_DEAD="1,4": quem mais perde por vida (padrao: J4).
+        for d in (os.getenv("LIFECOUNTER_DEMO_DEAD") or "4"):gmatch("%d+") do
+            set(tonumber(d), function(p) p.life = 0 end)
+        end
+        if n == 2 then set(2, function(p) p.life = 0; p.cmd = {} end) end
+        local k = 0
+        for i = 1, n do
+            if g.players[i].life <= 0 then g.quips[i] = (quip + k - 1) % 37 + 1; k = k + 1 end
+        end
+    end
     return g
 end
 

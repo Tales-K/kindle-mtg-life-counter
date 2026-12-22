@@ -49,7 +49,9 @@
 --          side_panel: rotacao do triangulo na tela 0/90/180/270), seat (side_panel: "bottom",
 --          "left", "top", "right"), w, h, g (geometria: core/layout Layout.panel ou core/sides
 --          Sides.panel), cells (quadradinhos do dano de comandante, ja no quadro do painel:
---          { index, x, y, w, h, is_self, value }; is_self = o proprio jogador, "you")
+--          { index, x, y, w, h, is_self, value }; is_self = o proprio jogador, "you"),
+--          quip (frase de quem perdeu, core/quips, ou nil: so vem com a vida em zero ou menos,
+--          5 s depois de zerar; desenhe na tela de derrota sem cobrir o - e o +; Base.quip_text)
 --   board_background(bb, l)  fundo da tela inteira na mesa em fileiras, antes dos paineis
 --                            (l = core/layout Layout.compute: panels, center, w, h)
 --   center_bar(bb, c, ctx)   faixa central da mesa em fileiras com o botao MENU (c = retangulo
@@ -141,6 +143,34 @@ end
 -- Tela de jogo
 
 -- "P1" (ou a etiqueta "P1 comeca") com a altura das maiusculas em cy.
+-- Frase de quem perdeu (ctx.quip) quebrada em linhas, centrada na caixa box {x, y, w, h}, no
+-- maior tamanho que cabe (ate opts.max_px, nunca abaixo de opts.min_px), em preto e branco puros.
+-- opts: font (papel, padrao "bold"), color, max_px, min_px, line (altura da linha / px, 1,25).
+local fit_memo = {}
+function Base.quip_text(bb, box, text, opts)
+    opts = opts or {}
+    local Pure = require("ui/pure")
+    local Text = require("core.text")
+    local role = opts.font or "bold"
+    local ratio = opts.line or 1.25
+    local max_px, min_px = opts.max_px or 40, opts.min_px or 16
+    local key = table.concat({ text, box.w, box.h, role, max_px, min_px, ratio }, "|")
+    local fit = fit_memo[key]
+    if not fit then
+        local px, lines = Text.fit_lines(text, box.w, box.h, function(t, size) return Draw.text_width(t, size, role) end,
+            ratio, max_px, min_px)
+        fit = { px = px, lines = lines }
+        fit_memo[key] = fit
+    end
+    local lh = fit.px * ratio
+    local cy = box.y + box.h / 2 - (#fit.lines - 1) * lh / 2
+    for n, line in ipairs(fit.lines) do
+        Pure.text(bb, box.x + math.floor(box.w / 2), math.floor(cy + (n - 1) * lh + 0.5), line, fit.px,
+            { font = role, color = opts.color })
+    end
+    return fit.px, #fit.lines
+end
+
 function Base.player_label(_, bb, ctx, x, cy, size, fg, bg, align)
     if ctx.starter then
         Draw.badge(bb, x, cy, I18n.t("starts_badge", { player = ctx.label }), math.floor(size * 1.25), fg, bg, align)

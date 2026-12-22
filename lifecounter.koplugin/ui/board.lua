@@ -9,6 +9,7 @@ local Actions = require("core.actions")
 local Debug = require("ui/debug")
 local Delta = require("core.delta")
 local Elapsed = require("core.elapsed")
+local Quips = require("core.quips")
 local Starter = require("core.starter")
 local HoldRepeat = require("core.hold_repeat")
 local View = require("core.field_view")
@@ -45,6 +46,10 @@ function Board:init()
     self.guard = Guard.window(Tuning.OPEN_GUARD_S)
     self.guard:arm(socket.gettime())
     self.deltas = self.deltas or Delta.new(Tuning.DELTA_S)
+    -- Frase de quem perdeu (core/quips): sorteada uma vez por jogador na partida, salva com ela.
+    if not Board.seeded then math.randomseed(math.floor(socket.gettime() * 1000) % 2147483647); Board.seeded = true end
+    self.game.quips = self.game.quips or {}
+    self.quips = Quips.new(self.game.quips, function(m) return math.random(m) end)
     -- Segurando o -/+: depois do primeiro +-10, repete ate soltar (cada passo so atualiza o painel).
     self.repeat_hold = repeater(function(a)
         if self.closed then return end
@@ -191,9 +196,19 @@ function Board:_delta(index, now)
     return Delta.text(self.deltas:get(View.life_key(index), now))
 end
 
+-- Frase de quem perdeu, se ja e hora de mostrar (ao sortear, salva a partida).
+function Board:_quip(index, now)
+    local text, fresh = self.quips:text(index, self.game.players[index].life, now)
+    if fresh then
+        Debug.event(string.format("quip P%d #%d", index, self.game.quips[index]))
+        if self.store then self.store:save(self.game:to_table()) end
+    end
+    return text
+end
+
 function Board:_key(index, now)
     return status_key(self.game.players[index], self.game:status(index)) .. "|" .. (self:_delta(index, now) or "")
-        .. (self.starter == index and "|S" or "")
+        .. (self.starter == index and "|S" or "") .. "|" .. (self:_quip(index, now) or "")
 end
 
 -- Marca a regiao para redesenhar se a tela estiver visivel (se nao, ao voltar para cima ela e
@@ -269,6 +284,8 @@ end
 function Board:_schedule_expiry(now)
     UIManager:unschedule(self._expire)
     local soon = self.deltas:next_expiry(now)
+    local due = self.quips:next_due(now)
+    if due and (not soon or due < soon) then soon = due end
     if soon then UIManager:scheduleIn(math.max(0.05, soon - now + 0.05), self._expire) end
 end
 
@@ -285,7 +302,8 @@ function Board:_paint_sides(bb, now)
         local key = self:_key(p.index, now)
         local entry = self.cache[p.index]
         if not entry or entry.key ~= key then
-            local pb = SidePanel.render_oriented(self.game, p, self:_delta(p.index, now), self.starter == p.index)
+            local pb = SidePanel.render_oriented(self.game, p, self:_delta(p.index, now), self.starter == p.index,
+                self:_quip(p.index, now))
             for row = p.y, p.y + p.h - 1 do
                 local s = Sides.span(l, p, row)
                 if s then self.composite:blitFrom(pb, s[1], row, s[1] - p.x, row - p.y, s[2] - s[1], 1) end
@@ -354,7 +372,8 @@ function Board:paintTo(bb, x, y)
         local entry = self.cache[p.index]
         if not entry or entry.key ~= key then
             if entry then entry.bb:free() end
-            entry = { key = key, bb = Panel.render_oriented(self.game, p.index, p.w, p.h, p.rotation, self:_delta(p.index, now), self.starter == p.index) }
+            entry = { key = key, bb = Panel.render_oriented(self.game, p.index, p.w, p.h, p.rotation, self:_delta(p.index, now),
+                self.starter == p.index, self:_quip(p.index, now)) }
             self.cache[p.index] = entry
         end
         bb:blitFrom(entry.bb, p.x, p.y, 0, 0, p.w, p.h)

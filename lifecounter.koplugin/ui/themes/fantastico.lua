@@ -226,7 +226,15 @@ function T:panel(bb, ctx)
     bar_minus(bb, gdx, g.gy, g.glyph.size, fg)
     bar_plus(bb, pw - gdx, g.gy, g.glyph.size, fg)
     local number_px = g.skull / Draw.CAP
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        -- Caveira menor em cima e a frase embaixo, entre o - e o +.
+        local top, bot = g.top_y, g.bot_y
+        local sk = min(g.skull, floor((bot - top) * 0.46))
+        self:image(bb, "skull.png", floor(pw / 2 - sk / 2), top, sk, sk, { threshold = 128 })
+        local side = gdx + floor(g.glyph.size / 2) + rnd(18 * k)
+        Base.quip_text(bb, { x = side, y = top + sk + rnd(10 * k), w = pw - 2 * side, h = bot - top - sk - rnd(10 * k) },
+            ctx.quip, { color = fg, max_px = rnd(lab.size * 0.95), min_px = max(14, rnd(18 * k)) })
+    elseif ctx.out then
         local sk = g.skull
         self:image(bb, "skull.png", floor(pw / 2 - sk / 2), floor(g.gy - sk / 2), sk, sk, { threshold = 128 })
     else
@@ -263,7 +271,16 @@ function T:side_panel(bb, ctx)
     bar_plus(bb, g.plus.cx, g.plus.cy, g.glyph, fg)
     local n = g.number
     local number_px = g.skull / Draw.CAP
-    if ctx.out then
+    if ctx.out and ctx.quip then
+        -- Caveira menor perto da ponta e a frase embaixo, entre o - e o +.
+        local top, bot = n.y, n.y + n.h
+        local sk = min(g.skull, floor(n.h * 0.4))
+        self:image(bb, "skull.png", floor(uw / 2 - sk / 2), top, sk, sk, { threshold = 128 })
+        local left = g.minus.cx + floor(g.glyph / 2) + rnd(14 * k)
+        local right = g.plus.cx - floor(g.glyph / 2) - rnd(14 * k)
+        Base.quip_text(bb, { x = left, y = top + sk + rnd(8 * k), w = right - left, h = bot - top - sk - rnd(8 * k) },
+            ctx.quip, { color = fg, max_px = rnd(lab.size * 1.1), min_px = max(14, rnd(18 * k)) })
+    elseif ctx.out then
         local sk = g.skull
         self:image(bb, "skull.png", floor(uw / 2 - sk / 2), floor(g.gy - sk / 2), sk, sk, { threshold = 128 })
     else
